@@ -32,18 +32,136 @@ interface ScoreResult {
     damage: number;
     weakCards: number;
 }
+interface Enemy {
+    id: string;
+    name: string;
+    maxHp: number;
+    /** Number of cards discarded from the player's deck when the enemy attacks. */
+    attack: number;
+    weakSuit: Suit;
+    rewardChips: number;
+}
+type CombatStatus = "active" | "won" | "retreated" | "lost";
+type CombatEvent = {
+    type: "combat-started";
+    enemyId: string;
+    hand: string[];
+} | {
+    type: "hand-played";
+    handRank: HandRank;
+    score: ScoreResult;
+    cardIds: string[];
+} | {
+    type: "enemy-attacked";
+    cardsLost: string[];
+} | {
+    type: "cards-discarded";
+    cardIds: string[];
+} | {
+    type: "combat-won";
+} | {
+    type: "combat-retreated";
+} | {
+    type: "combat-lost";
+};
+interface CombatState {
+    seed: string;
+    enemy: Enemy;
+    enemyHp: number;
+    /** Persistent run deck. Enemy attacks remove cards from here. */
+    deck: Card[];
+    drawPile: Card[];
+    hand: Card[];
+    discardPile: Card[];
+    relics: Relic[];
+    handsLeft: number;
+    discardsLeft: number;
+    status: CombatStatus;
+    turn: number;
+    events: CombatEvent[];
+}
+interface StartCombatOptions {
+    deck: readonly Card[];
+    enemy: Enemy;
+    seed: string;
+    hands?: number;
+    discards?: number;
+    relics?: readonly Relic[];
+}
+type RoomType = "combat" | "elite" | "shop" | "rest" | "boss";
+interface Room {
+    id: string;
+    type: RoomType;
+    name: string;
+    enemyId?: string;
+}
+type RunStatus = "active" | "won" | "lost";
+type RunEvent = {
+    type: "run-started";
+    seed: string;
+} | {
+    type: "room-entered";
+    roomId: string;
+    roomName: string;
+} | {
+    type: "combat-won";
+    enemyId: string;
+    rewardChips: number;
+} | {
+    type: "combat-retreated";
+    enemyId: string;
+} | {
+    type: "run-won";
+} | {
+    type: "run-lost";
+};
+interface RunState {
+    seed: string;
+    deck: Card[];
+    relics: Relic[];
+    chips: number;
+    roomIndex: number;
+    rooms: Room[];
+    currentCombat: CombatState | null;
+    status: RunStatus;
+    events: RunEvent[];
+}
+interface CreateRunOptions {
+    seed: string;
+    deck?: readonly Card[];
+    relics?: readonly Relic[];
+    rooms?: readonly Room[];
+}
 
 /** Creates a fresh 52-card deck in a stable order. */
 declare function createStandardDeck(): Card[];
+/** Twenty cards, ranks 2 through 6 in every suit. The Deckbound starting deck. */
+declare function createStarterDeck(): Card[];
 /** Numeric value used for straights: 2 through 14, with ace high by default. */
 declare function rankValue(rank: Rank): number;
 /** Chips contributed by a single card, including modifiers. */
 declare function cardChips(card: Card): number;
 
+declare const HAND_SIZE = 5;
+declare function startCombat(options: StartCombatOptions): CombatState;
+declare function playHand(state: CombatState, cardIds: readonly string[]): CombatState;
+declare function discardCards(state: CombatState, cardIds: readonly string[]): CombatState;
+declare function retreatCombat(state: CombatState): CombatState;
+/** Cards that survive the combat, in deterministic order. */
+declare function getRemainingDeck(state: CombatState): Card[];
+declare function isCombatOver(state: CombatState): boolean;
+
+declare const ENEMIES: Record<string, Enemy>;
+declare function getEnemy(id: string): Enemy;
+
+/** First act: a linear path with two shops and a rest room. */
+declare function createActOneRooms(): Room[];
+
 /** Relative strength of a hand rank. Higher is better. */
 declare function handRankValue(rank: HandRank): number;
 /**
- * Evaluates exactly five cards and returns the best poker hand.
+ * Evaluates one to five cards and returns the best poker hand.
+ * Straights, flushes, full houses and straight flushes require five cards.
  * Scoring cards are the cards that contribute chips.
  */
 declare function evaluateHand(cards: readonly Card[]): HandResult;
@@ -66,11 +184,28 @@ declare function hashSeed(seed: string): number;
  */
 declare function createRng(seed: string): Rng;
 
+declare function createRun(options: CreateRunOptions): RunState;
+declare function getCurrentRoom(run: RunState): Room;
+declare function startRoom(run: RunState, enemies?: Readonly<Record<string, Enemy>>): RunState;
+declare function playRunHand(run: RunState, cardIds: readonly string[]): RunState;
+declare function discardRunCards(run: RunState, cardIds: readonly string[]): RunState;
+declare function retreatRun(run: RunState): RunState;
+declare function advanceRoom(run: RunState): RunState;
+interface RunSummary {
+    status: RunState["status"];
+    chips: number;
+    deckSize: number;
+    relics: number;
+    roomIndex: number;
+    roomName: string;
+}
+declare function getRunSummary(run: RunState): RunSummary;
+
 /**
  * Computes chips, multiplier and damage for a played hand.
  * A weak-suit card adds one point of multiplier per scoring card.
  */
 declare function scoreHand(hand: HandResult, options?: ScoreOptions): ScoreResult;
 
-export { HAND_RANK_ORDER, RANKS, SUITS, SUIT_SYMBOLS, cardChips, createRng, createStandardDeck, evaluateHand, handRankValue, hashSeed, rankValue, scoreHand };
-export type { Card, HandRank, HandResult, Rank, Relic, Rng, ScoreOptions, ScoreResult, Suit };
+export { ENEMIES, HAND_RANK_ORDER, HAND_SIZE, RANKS, SUITS, SUIT_SYMBOLS, advanceRoom, cardChips, createActOneRooms, createRng, createRun, createStandardDeck, createStarterDeck, discardCards, discardRunCards, evaluateHand, getCurrentRoom, getEnemy, getRemainingDeck, getRunSummary, handRankValue, hashSeed, isCombatOver, playHand, playRunHand, rankValue, retreatCombat, retreatRun, scoreHand, startCombat, startRoom };
+export type { Card, CombatEvent, CombatState, CombatStatus, CreateRunOptions, Enemy, HandRank, HandResult, Rank, Relic, Rng, Room, RoomType, RunEvent, RunState, RunStatus, RunSummary, ScoreOptions, ScoreResult, StartCombatOptions, Suit };

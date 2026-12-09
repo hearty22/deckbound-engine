@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+
+import { createStarterDeck } from "../src/cards.js";
+import {
+  advanceRoom,
+  createRun,
+  getRunSummary,
+  playRunHand,
+  retreatRun,
+  startRoom,
+} from "../src/run.js";
+import type { Enemy, Room } from "../src/types.js";
+
+const weak: Enemy = {
+  id: "weak",
+  name: "Weak Enemy",
+  maxHp: 1,
+  attack: 1,
+  weakSuit: "spades",
+  rewardChips: 10,
+};
+
+const tough: Enemy = {
+  id: "tough",
+  name: "Tough Enemy",
+  maxHp: 9999,
+  attack: 1,
+  weakSuit: "spades",
+  rewardChips: 20,
+};
+
+const lethal: Enemy = {
+  ...tough,
+  id: "lethal",
+  attack: 99,
+};
+
+function testRooms(): Room[] {
+  return [
+    { id: "room-1", type: "combat", name: "Room 1", enemyId: "weak" },
+    { id: "shop", type: "shop", name: "Shop" },
+    { id: "boss", type: "boss", name: "Boss", enemyId: "weak" },
+  ];
+}
+
+function handIds(run: ReturnType<typeof createRun>): string[] {
+  if (!run.currentCombat) {
+    throw new Error("No combat");
+  }
+  return run.currentCombat.hand.map((card) => card.id);
+}
+
+describe("createRun", () => {
+  it("starts with a twenty-card deck and the first room", () => {
+    const run = createRun({ seed: "run-1", rooms: testRooms(), deck: createStarterDeck() });
+    const summary = getRunSummary(run);
+
+    expect(run.status).toBe("active");
+    expect(run.deck).toHaveLength(20);
+    expect(run.roomIndex).toBe(0);
+    expect(summary.roomName).toBe("Room 1");
+    expect(summary.deckSize).toBe(20);
+  });
+});
+
+describe("startRoom", () => {
+  it("starts a combat for combat rooms", () => {
+    const run = createRun({ seed: "run-1", rooms: testRooms(), deck: createStarterDeck() });
+    const next = startRoom(run, { weak });
+
+    expect(next.currentCombat).not.toBeNull();
+    expect(next.events.some((event) => event.type === "room-entered")).toBe(true);
+  });
+
+  it("does not start a combat for shop rooms", () => {
+    const run = createRun({
+      seed: "run-1",
+      rooms: [
+        { id: "shop", type: "shop", name: "Shop" },
+        { id: "room-1", type: "combat", name: "Room 1", enemyId: "weak" },
+      ],
+      deck: createStarterDeck(),
+    });
+    const next = startRoom(run, { weak });
+
+    expect(next.currentCombat).toBeNull();
+  });
+
+  it("rejects starting a room twice", () => {
+    const run = createRun({ seed: "run-1", rooms: testRooms(), deck: createStarterDeck() });
+    const next = startRoom(run, { weak });
+
+    expect(() => startRoom(next, { weak })).toThrow("already in progress");
+  });
+});
+
+describe("combat resolution", () => {
+  it("rewards chips and advances after a win", () => {
+    const run = createRun({ seed: "run-1", rooms: testRooms(), deck: createStarterDeck() });
+    const inCombat = startRoom(run, { weak });
+    const next = playRunHand(inCombat, handIds(inCombat));
+
+    expect(next.currentCombat).toBeNull();
+    expect(next.roomIndex).toBe(1);
+    expect(next.chips).toBe(10);
+    expect(next.status).toBe("active");
+    expect(next.events.some((event) => event.type === "combat-won")).toBe(true);
+  });
+
+  it("wins the run after the boss", () => {
+    const run = createRun({
+      seed: "run-1",
+      rooms: [{ id: "boss", type: "boss", name: "Boss", enemyId: "weak" }],
+      deck: createStarterDeck(),
+    });
+    const inCombat = startRoom(run, { weak });
+    const next = playRunHand(inCombat, handIds(inCombat));
+
+    expect(next.status).toBe("won");
+    expect(next.chips).toBe(10);
+    expect(next.events.some((event) => event.type === "run-won")).toBe(true);
+  });
+
+  it("retreats and advances without a reward", () => {
+    const run = createRun({
+      seed: "run-1",
+      rooms: [
+        { id: "room-1", type: "combat", name: "Room 1", enemyId: "tough" },
+        { id: "boss", type: "boss", name: "Boss", enemyId: "weak" },
+      ],
+      deck: createStarterDeck(),
+    });
+    const inCombat = startRoom(run, { tough });
+    const afterHand = playRunHand(inCombat, handIds(inCombat));
+    const next = retreatRun(afterHand);
+
+    expect(next.currentCombat).toBeNull();
+    expect(next.roomIndex).toBe(1);
+    expect(next.chips).toBe(0);
+    expect(next.status).toBe("active");
+    expect(next.deck).toHaveLength(19);
+  });
+
+  it("loses the run when the deck empties", () => {
+    const run = createRun({
+      seed: "run-1",
+      rooms: [{ id: "room-1", type: "combat", name: "Room 1", enemyId: "lethal" }],
+      deck: createStarterDeck(),
+    });
+    const inCombat = startRoom(run, { lethal });
+    const next = playRunHand(inCombat, handIds(inCombat));
+
+    expect(next.status).toBe("lost");
+    expect(next.deck).toHaveLength(0);
+    expect(next.events.some((event) => event.type === "run-lost")).toBe(true);
+  });
+});
+
+describe("advanceRoom", () => {
+  it("advances through a shop", () => {
+    const run = createRun({ seed: "run-1", rooms: testRooms(), deck: createStarterDeck() });
+    const inCombat = startRoom(run, { weak });
+    const afterFirst = playRunHand(inCombat, handIds(inCombat));
+    const afterShop = advanceRoom(afterFirst);
+
+    expect(afterShop.roomIndex).toBe(2);
+    expect(afterShop.rooms[afterShop.roomIndex]?.type).toBe("boss");
+  });
+});
+
+describe("determinism", () => {
+  it("deals the same combat for the same run seed", () => {
+    const first = startRoom(
+      createRun({ seed: "same-seed", rooms: testRooms(), deck: createStarterDeck() }),
+      { weak },
+    );
+    const second = startRoom(
+      createRun({ seed: "same-seed", rooms: testRooms(), deck: createStarterDeck() }),
+      { weak },
+    );
+
+    expect(first.currentCombat?.hand.map((card) => card.id)).toEqual(
+      second.currentCombat?.hand.map((card) => card.id),
+    );
+  });
+});

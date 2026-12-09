@@ -27,6 +27,19 @@ export function createStandardDeck(): Card[] {
   );
 }
 
+const STARTER_RANKS: readonly Rank[] = ["2", "3", "4", "5", "6"];
+
+/** Twenty cards, ranks 2 through 6 in every suit. The Deckbound starting deck. */
+export function createStarterDeck(): Card[] {
+  return SUITS.flatMap((suit) =>
+    STARTER_RANKS.map((rank) => ({
+      id: `${suit}-${rank}`,
+      suit,
+      rank,
+    })),
+  );
+}
+
 /** Numeric value used for straights: 2 through 14, with ace high by default. */
 export function rankValue(rank: Rank): number {
   return RANKS.indexOf(rank) + 2;

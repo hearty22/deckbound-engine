@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { evaluateHand, handRankValue } from "../src/poker.js";
-import { createStandardDeck } from "../src/cards.js";
+import { createStandardDeck, createStarterDeck } from "../src/cards.js";
 import type { Card, Rank, Suit } from "../src/types.js";
 
 const SUIT_CODES = {
@@ -39,6 +39,18 @@ describe("createStandardDeck", () => {
     const ranks = new Set<Rank>(deck.map((item) => item.rank));
     expect(suits.size).toBe(4);
     expect(ranks.size).toBe(13);
+  });
+});
+
+describe("createStarterDeck", () => {
+  it("creates twenty unique cards from ranks 2 through 6", () => {
+    const deck = createStarterDeck();
+    expect(deck).toHaveLength(20);
+    expect(new Set(deck.map((item) => item.id)).size).toBe(20);
+    expect(new Set(deck.map((item) => item.rank))).toEqual(
+      new Set<Rank>(["2", "3", "4", "5", "6"]),
+    );
+    expect(new Set(deck.map((item) => item.suit)).size).toBe(4);
   });
 });
 
@@ -120,8 +132,39 @@ describe("evaluateHand", () => {
     expect(handRankValue(fullHouse.rank)).toBeGreaterThan(handRankValue(flush.rank));
   });
 
-  it("rejects hands that are not exactly five cards", () => {
-    expect(() => evaluateHand(hand("HA", "SK"))).toThrow("exactly five cards");
+  it("detects a pair with two cards", () => {
+    const result = evaluateHand(hand("HA", "SA"));
+    expect(result.rank).toBe("pair");
+    expect(result.scoringCards).toHaveLength(2);
+  });
+
+  it("detects three of a kind with three cards", () => {
+    const result = evaluateHand(hand("H7", "S7", "D7"));
+    expect(result.rank).toBe("three-of-a-kind");
+  });
+
+  it("detects two pair with four cards", () => {
+    const result = evaluateHand(hand("HA", "SA", "DK", "CK"));
+    expect(result.rank).toBe("two-pair");
+    expect(result.scoringCards).toHaveLength(4);
+  });
+
+  it("detects four of a kind with four cards", () => {
+    const result = evaluateHand(hand("H4", "S4", "D4", "C4"));
+    expect(result.rank).toBe("four-of-a-kind");
+  });
+
+  it("treats a single card as high card", () => {
+    const result = evaluateHand(hand("HK"));
+    expect(result.rank).toBe("high-card");
+    expect(result.scoringCards.map((item) => item.id)).toEqual(["hearts-K"]);
+  });
+
+  it("rejects empty hands and more than five cards", () => {
+    expect(() => evaluateHand([])).toThrow("between one and five");
+    expect(() => evaluateHand(hand("H2", "H3", "H4", "H5", "H6", "H7"))).toThrow(
+      "between one and five",
+    );
   });
 
   it("rejects duplicate card ids", () => {

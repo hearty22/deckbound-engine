@@ -64,6 +64,35 @@ console.log(score.damage);
 - Each scoring card of the weak suit adds `+1` multiplier.
 - Relics add flat chips or multiplier.
 
+### Combat
+
+- `startCombat({ deck, enemy, seed, relics })`.
+- `playHand(state, cardIds)` evaluates one to five cards, damages the enemy and triggers the enemy attack if it survives.
+- `discardCards(state, cardIds)` swaps cards without triggering an attack.
+- `retreatCombat(state)` ends the combat and keeps the remaining deck.
+- `getRemainingDeck(state)` returns the cards that survive the combat.
+- Enemy attacks remove cards from the persistent deck. If the deck empties, the combat is lost.
+
+### Run
+
+- `createRun({ seed, deck, relics, rooms })` starts a run with the 20-card starter deck and act one rooms.
+- `startRoom(run)` starts combat for combat, elite and boss rooms.
+- `playRunHand`, `discardRunCards` and `retreatRun` update the active combat.
+- `advanceRoom(run)` moves through shops and rest rooms.
+- `getRunSummary(run)` returns status, chips, deck size, relics and current room.
+
+```ts
+import { createRun, playHand, startRoom } from "@hearty22/deckbound-engine";
+
+const run = createRun({ seed: "run-42" });
+const started = startRoom(run);
+const combat = started.currentCombat!;
+const afterHand = playHand(
+  combat,
+  combat.hand.map((card) => card.id),
+);
+```
+
 ### RNG
 
 - `createRng(seed)` returns `{ next, int, pick, shuffle }`.
