@@ -8,6 +8,7 @@ The engine is pure TypeScript. It has no DOM, no React, and no Node runtime depe
 
 ## Project
 
+- [Playable demo](https://deckbound-game.netlify.app)
 - [Documentation](https://github.com/hearty22/deckbound-docs)
 - [Web client](https://github.com/hearty22/deckbound)
 - [API](https://github.com/hearty22/deckbound-api)
