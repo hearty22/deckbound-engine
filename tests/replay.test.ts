@@ -1,16 +1,57 @@
 import { describe, expect, it } from "vitest";
 
-import { advanceRoom, createRun, playRunHand, startRoom } from "../src/run.js";
+import { chooseEventOption } from "../src/events.js";
+import {
+  advanceRoom,
+  chooseRoom,
+  createRun,
+  getNextRooms,
+  playRunHand,
+  startRoom,
+} from "../src/run.js";
 import { replayRun, scoreRun } from "../src/replay.js";
 import { buyShopItem, claimReward, useRest } from "../src/shop.js";
 import type { RunAction, RunLog, RunState } from "../src/types.js";
 import { ENGINE_VERSION } from "../src/version.js";
+
+function getEventOptionId(eventId: string): string {
+  const options: Record<string, string> = {
+    "recruiter-offer": "accept",
+    "office-coffee": "drink",
+    "the-audit": "cooperate",
+    "lost-drawer": "take-relic",
+    overtime: "stay",
+    "vending-machine": "buy",
+    "server-closet": "restock",
+    "exit-interview": "honest",
+  };
+  return options[eventId] ?? "accept";
+}
 
 function recordAutoRun(seed: string, maxSteps = 300): { log: RunLog; run: RunState } {
   let run = createRun({ seed });
   const actions: RunAction[] = [];
 
   for (let step = 0; step < maxSteps && run.status === "active"; step += 1) {
+    if (run.pendingChoice) {
+      const nextRoom = getNextRooms(run)[0]!;
+      actions.push({ type: "choose", roomId: nextRoom.id });
+      run = chooseRoom(run, nextRoom.id);
+      continue;
+    }
+
+    if (run.currentEvent) {
+      if (!run.currentEvent.resolved) {
+        const optionId = getEventOptionId(run.currentEvent.eventId);
+        actions.push({ type: "event", optionId });
+        run = chooseEventOption(run, optionId);
+      } else {
+        actions.push({ type: "advance" });
+        run = advanceRoom(run);
+      }
+      continue;
+    }
+
     if (run.pendingReward) {
       const rewardId = run.pendingReward[0]!.id;
       actions.push({ type: "claim", rewardId });

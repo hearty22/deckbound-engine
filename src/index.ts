@@ -3,6 +3,7 @@ export * from "./combat.js";
 export * from "./content/enemies.js";
 export * from "./content/relics.js";
 export * from "./content/rooms.js";
+export * from "./events.js";
 export * from "./poker.js";
 export * from "./replay.js";
 export * from "./rng.js";

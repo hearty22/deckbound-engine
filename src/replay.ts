@@ -1,5 +1,7 @@
+import { chooseEventOption } from "./events.js";
 import {
   advanceRoom,
+  chooseRoom,
   createRun,
   discardRunCards,
   playRunHand,
@@ -14,6 +16,8 @@ function applyAction(run: RunState, action: RunAction): RunState {
   switch (action.type) {
     case "enter":
       return startRoom(run);
+    case "choose":
+      return chooseRoom(run, action.roomId);
     case "play":
       return playRunHand(run, action.cardIds);
     case "discard":
@@ -24,6 +28,8 @@ function applyAction(run: RunState, action: RunAction): RunState {
       return buyShopItem(run, action.itemId);
     case "rest":
       return useRest(run);
+    case "event":
+      return chooseEventOption(run, action.optionId);
     case "claim":
       return claimReward(run, action.rewardId);
     case "skip":
@@ -34,7 +40,7 @@ function applyAction(run: RunState, action: RunAction): RunState {
 }
 
 export function scoreRun(run: RunState): RunScore {
-  const roomsCleared = run.status === "won" ? run.rooms.length : run.roomIndex;
+  const roomsCleared = run.clearedRoomIds.length;
   const score =
     run.totalChipsEarned +
     run.deck.length * 5 +

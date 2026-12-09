@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { createStarterDeck } from "../src/cards.js";
 import {
   advanceRoom,
+  chooseRoom,
   createRun,
+  getNextRooms,
   getRunSummary,
   playRunHand,
   retreatRun,
@@ -175,6 +177,41 @@ describe("combat resolution", () => {
     expect(next.status).toBe("lost");
     expect(next.deck).toHaveLength(0);
     expect(next.events.some((event) => event.type === "run-lost")).toBe(true);
+  });
+});
+
+describe("branching", () => {
+  it("opens a choice when the current room has several exits", () => {
+    const rooms: Room[] = [
+      { id: "shop", type: "shop", name: "Shop", next: ["left", "right"] },
+      { id: "left", type: "rest", name: "Left", next: ["boss"] },
+      { id: "right", type: "rest", name: "Right", next: ["boss"] },
+      { id: "boss", type: "boss", name: "Boss", enemyId: "weak" },
+    ];
+    const run = createRun({ seed: "branch-seed", rooms, deck: createStarterDeck() });
+    const entered = startRoom(run);
+    const advanced = advanceRoom(entered);
+
+    expect(advanced.pendingChoice).toBe(true);
+    expect(getNextRooms(advanced).map((room) => room.id)).toEqual(["left", "right"]);
+
+    const chosen = chooseRoom(advanced, "right");
+    expect(chosen.rooms[chosen.roomIndex]?.id).toBe("right");
+    expect(chosen.pendingChoice).toBe(false);
+    expect(chosen.roomEntered).toBe(false);
+  });
+
+  it("rejects an unreachable room", () => {
+    const rooms: Room[] = [
+      { id: "shop", type: "shop", name: "Shop", next: ["left", "right"] },
+      { id: "left", type: "rest", name: "Left", next: ["boss"] },
+      { id: "right", type: "rest", name: "Right", next: ["boss"] },
+      { id: "boss", type: "boss", name: "Boss", enemyId: "weak" },
+    ];
+    const run = createRun({ seed: "branch-seed", rooms, deck: createStarterDeck() });
+    const advanced = advanceRoom(startRoom(run));
+
+    expect(() => chooseRoom(advanced, "boss")).toThrow("not reachable");
   });
 });
 

@@ -1,16 +1,35 @@
 import { createStarterDeck } from "./cards.js";
 import { discardCards, getRemainingDeck, playHand, retreatCombat, startCombat } from "./combat.js";
 import { ENEMIES } from "./content/enemies.js";
-import { createActOneRooms } from "./content/rooms.js";
+import { createActMap } from "./content/rooms.js";
 import { advanceAfterRoom, cloneRun } from "./run-utils.js";
 import { generateRewards, generateShop } from "./shop.js";
 import type { CreateRunOptions, Enemy, Room, RunState } from "./types.js";
 
-export function createRun(options: CreateRunOptions): RunState {
-  const rooms = options.rooms ? [...options.rooms] : createActOneRooms();
+function normalizeRooms(rooms: readonly Room[]): Room[] {
   if (rooms.length === 0) {
     throw new Error("A run requires at least one room");
   }
+
+  const nextRooms = rooms.map((room, index) => ({
+    ...room,
+    next: room.next ? [...room.next] : rooms[index + 1] ? [rooms[index + 1]!.id] : [],
+  }));
+
+  const ids = new Set(nextRooms.map((room) => room.id));
+  for (const room of nextRooms) {
+    for (const id of room.next ?? []) {
+      if (!ids.has(id)) {
+        throw new Error(`Room ${room.id} points to unknown room ${id}`);
+      }
+    }
+  }
+
+  return nextRooms;
+}
+
+export function createRun(options: CreateRunOptions): RunState {
+  const rooms = options.rooms ? normalizeRooms(options.rooms) : createActMap(options.seed);
 
   return {
     seed: options.seed,
@@ -21,7 +40,11 @@ export function createRun(options: CreateRunOptions): RunState {
     roomIndex: 0,
     rooms,
     roomEntered: false,
+    pendingChoice: false,
+    visitedRoomIds: [],
+    clearedRoomIds: [],
     currentCombat: null,
+    currentEvent: null,
     shop: null,
     pendingReward: null,
     restUsed: false,
@@ -38,6 +61,21 @@ export function getCurrentRoom(run: RunState): Room {
   return room;
 }
 
+export function getNextRoomIds(run: RunState): string[] {
+  return [...(getCurrentRoom(run).next ?? [])];
+}
+
+export function getNextRooms(run: RunState): Room[] {
+  const ids = getNextRoomIds(run);
+  return ids.map((id) => {
+    const room = run.rooms.find((candidate) => candidate.id === id);
+    if (!room) {
+      throw new Error(`Unknown room: ${id}`);
+    }
+    return room;
+  });
+}
+
 export function startRoom(
   run: RunState,
   enemies: Readonly<Record<string, Enemy>> = ENEMIES,
@@ -45,8 +83,14 @@ export function startRoom(
   if (run.status !== "active") {
     throw new Error(`Run is already ${run.status}`);
   }
+  if (run.pendingChoice) {
+    throw new Error("Choose the next room first");
+  }
   if (run.currentCombat) {
     throw new Error("A combat is already in progress");
+  }
+  if (run.currentEvent) {
+    throw new Error("Resolve the current event first");
   }
   if (run.pendingReward) {
     throw new Error("Claim or skip the pending reward first");
@@ -61,6 +105,10 @@ export function startRoom(
   next.shop = null;
   next.pendingReward = null;
   next.restUsed = false;
+  next.currentEvent = null;
+  if (!next.visitedRoomIds.includes(room.id)) {
+    next.visitedRoomIds.push(room.id);
+  }
   next.events.push({ type: "room-entered", roomId: room.id, roomName: room.name });
 
   if (room.type === "shop") {
@@ -76,6 +124,18 @@ export function startRoom(
     return next;
   }
 
+  if (room.type === "event") {
+    if (!room.eventId) {
+      throw new Error(`Room ${room.id} requires an event`);
+    }
+    next.currentEvent = {
+      eventId: room.eventId,
+      resolved: false,
+      outcome: null,
+    };
+    return next;
+  }
+
   if (!room.enemyId) {
     throw new Error(`Room ${room.id} requires an enemy`);
   }
@@ -87,11 +147,17 @@ export function startRoom(
   next.currentCombat = startCombat({
     deck: next.deck,
     enemy,
-    seed: `${next.seed}:room:${next.roomIndex}`,
+    seed: `${next.seed}:room:${room.id}`,
     relics: next.relics,
   });
 
   return next;
+}
+
+function markCleared(run: RunState, roomId: string): void {
+  if (!run.clearedRoomIds.includes(roomId)) {
+    run.clearedRoomIds.push(roomId);
+  }
 }
 
 function resolveCombat(run: RunState, combat: RunState["currentCombat"]): RunState {
@@ -115,6 +181,7 @@ function resolveCombat(run: RunState, combat: RunState["currentCombat"]): RunSta
 
     if (room.type === "boss") {
       next.status = "won";
+      markCleared(next, room.id);
       next.events.push({ type: "run-won" });
     } else {
       next.pendingReward = generateRewards(next);
@@ -169,14 +236,53 @@ export function advanceRoom(run: RunState): RunState {
   if (run.status !== "active") {
     throw new Error(`Run is already ${run.status}`);
   }
+  if (run.pendingChoice) {
+    throw new Error("Choose the next room first");
+  }
   if (run.currentCombat) {
     throw new Error("Finish the combat before advancing");
   }
   if (run.pendingReward) {
     throw new Error("Claim or skip the reward first");
   }
+  if (run.currentEvent && !run.currentEvent.resolved) {
+    throw new Error("Resolve the event before advancing");
+  }
 
   return advanceAfterRoom(run);
+}
+
+export function chooseRoom(run: RunState, roomId: string): RunState {
+  if (run.status !== "active") {
+    throw new Error(`Run is already ${run.status}`);
+  }
+  if (!run.pendingChoice) {
+    throw new Error("There is no room choice pending");
+  }
+
+  const current = getCurrentRoom(run);
+  const exits = current.next ?? [];
+  if (!exits.includes(roomId)) {
+    throw new Error(`Room ${roomId} is not reachable from ${current.id}`);
+  }
+
+  const targetIndex = run.rooms.findIndex((room) => room.id === roomId);
+  if (targetIndex < 0) {
+    throw new Error(`Unknown room: ${roomId}`);
+  }
+
+  const next = cloneRun(run);
+  next.roomIndex = targetIndex;
+  next.pendingChoice = false;
+  next.roomEntered = false;
+  next.currentCombat = null;
+  next.currentEvent = null;
+  next.shop = null;
+  next.pendingReward = null;
+  next.restUsed = false;
+  next.events.push({ type: "room-chosen", roomId });
+
+  return next;
 }
 
 export interface RunSummary {
@@ -187,6 +293,7 @@ export interface RunSummary {
   relics: number;
   roomIndex: number;
   roomName: string;
+  roomsCleared: number;
 }
 
 export function getRunSummary(run: RunState): RunSummary {
@@ -198,5 +305,6 @@ export function getRunSummary(run: RunState): RunSummary {
     relics: run.relics.length,
     roomIndex: run.roomIndex,
     roomName: getCurrentRoom(run).name,
+    roomsCleared: run.clearedRoomIds.length,
   };
 }

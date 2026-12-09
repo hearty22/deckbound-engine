@@ -40,6 +40,10 @@ function relicDescription(relic: Relic): string {
   return parts.join(" · ");
 }
 
+function roomKey(run: RunState): string {
+  return run.rooms[run.roomIndex]?.id ?? String(run.roomIndex);
+}
+
 function createHealCards(run: RunState, amount: number, source: string): Card[] {
   const rng = createRng(`${run.seed}:${source}`);
   return Array.from({ length: amount }, (_, index) => {
@@ -49,11 +53,12 @@ function createHealCards(run: RunState, amount: number, source: string): Card[] 
 }
 
 export function generateShop(run: RunState): ShopItem[] {
-  const rng = createRng(`${run.seed}:shop:${run.roomIndex}`);
+  const key = roomKey(run);
+  const rng = createRng(`${run.seed}:shop:${key}`);
   const items: ShopItem[] = [];
 
   for (let index = 0; index < 2; index += 1) {
-    const source = `shop-${run.roomIndex}-card-${index}`;
+    const source = `shop-${key}-card-${index}`;
     const card = pickCard(rng, source);
     items.push({
       id: source,
@@ -72,7 +77,7 @@ export function generateShop(run: RunState): ShopItem[] {
   if (availableRelics.length > 0) {
     const relic = availableRelics[rng.int(availableRelics.length)]!;
     items.push({
-      id: `shop-${run.roomIndex}-relic`,
+      id: `shop-${key}-relic`,
       kind: "relic",
       name: relic.name,
       description: relicDescription(relic),
@@ -83,7 +88,7 @@ export function generateShop(run: RunState): ShopItem[] {
   }
 
   items.push({
-    id: `shop-${run.roomIndex}-heal`,
+    id: `shop-${key}-heal`,
     kind: "heal",
     name: "Vendaje",
     description: "Agrega 3 cartas a tu mazo.",
@@ -96,9 +101,10 @@ export function generateShop(run: RunState): ShopItem[] {
 }
 
 export function generateRewards(run: RunState): Reward[] {
-  const rng = createRng(`${run.seed}:reward:${run.roomIndex}`);
+  const key = roomKey(run);
+  const rng = createRng(`${run.seed}:reward:${key}`);
   return Array.from({ length: 3 }, (_, index) => {
-    const source = `reward-${run.roomIndex}-${index}`;
+    const source = `reward-${key}-${index}`;
     return { id: source, card: pickCard(rng, source) };
   });
 }
@@ -131,7 +137,7 @@ export function buyShopItem(run: RunState, itemId: string): RunState {
   } else if (item.kind === "relic" && item.relic) {
     next.relics.push(item.relic);
   } else if (item.kind === "heal" && item.healAmount) {
-    next.deck.push(...createHealCards(next, item.healAmount, `heal-${next.roomIndex}-${item.id}`));
+    next.deck.push(...createHealCards(next, item.healAmount, `heal-${roomKey(next)}-${item.id}`));
   }
 
   next.events.push({ type: "item-bought", itemId: item.id, price: item.price });
@@ -192,7 +198,7 @@ export function useRest(run: RunState): RunState {
   }
 
   const next = cloneRun(run);
-  const cards = createHealCards(next, 3, `rest-${next.roomIndex}`);
+  const cards = createHealCards(next, 3, `rest-${roomKey(next)}`);
   next.deck.push(...cards);
   next.restUsed = true;
   next.events.push({ type: "rest-used", healed: cards.length });

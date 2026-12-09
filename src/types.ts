@@ -66,6 +66,8 @@ export interface ScoreResult {
   weakCards: number;
 }
 
+export type EnemyRank = "rank1" | "rank2" | "rank3" | "elite" | "boss";
+
 export interface Enemy {
   id: string;
   name: string;
@@ -74,6 +76,7 @@ export interface Enemy {
   attack: number;
   weakSuit: Suit;
   rewardChips: number;
+  rank?: EnemyRank;
 }
 
 export type CombatStatus = "active" | "won" | "retreated" | "lost";
@@ -113,13 +116,19 @@ export interface StartCombatOptions {
   relics?: readonly Relic[];
 }
 
-export type RoomType = "combat" | "elite" | "shop" | "rest" | "boss";
+export type RoomType = "combat" | "elite" | "shop" | "rest" | "event" | "boss";
 
 export interface Room {
   id: string;
   type: RoomType;
   name: string;
   enemyId?: string;
+  eventId?: string;
+  /** Row and column place the room on the act map. */
+  row?: number;
+  column?: number;
+  /** Rooms reachable after this one. A room with no exits ends the act. */
+  next?: string[];
 }
 
 export type RunStatus = "active" | "won" | "lost";
@@ -143,6 +152,41 @@ export interface Reward {
   card: Card;
 }
 
+export type EventEffect =
+  | { type: "chips"; amount: number }
+  | { type: "heal"; amount: number }
+  | { type: "add-card"; count: number }
+  | { type: "remove-card"; count: number }
+  | { type: "relic" }
+  | { type: "nothing" };
+
+export interface EventOption {
+  id: string;
+  label: string;
+  description: string;
+  effects: EventEffect[];
+  /** Minimum chips required to pick this option. */
+  requiresChips?: number;
+}
+
+export interface GameEvent {
+  id: string;
+  title: string;
+  body: string;
+  options: EventOption[];
+}
+
+export interface EventOutcome {
+  message: string;
+  effects: string[];
+}
+
+export interface CurrentEvent {
+  eventId: string;
+  resolved: boolean;
+  outcome: EventOutcome | null;
+}
+
 export type RunEvent =
   | { type: "run-started"; seed: string }
   | { type: "room-entered"; roomId: string; roomName: string }
@@ -153,6 +197,8 @@ export type RunEvent =
   | { type: "rest-used"; healed: number }
   | { type: "combat-won"; enemyId: string; rewardChips: number }
   | { type: "combat-retreated"; enemyId: string }
+  | { type: "room-chosen"; roomId: string }
+  | { type: "event-resolved"; eventId: string; optionId: string }
   | { type: "run-won" }
   | { type: "run-lost" };
 
@@ -165,7 +211,12 @@ export interface RunState {
   roomIndex: number;
   rooms: Room[];
   roomEntered: boolean;
+  /** True when the current room is complete and the player must pick an exit. */
+  pendingChoice: boolean;
+  visitedRoomIds: string[];
+  clearedRoomIds: string[];
   currentCombat: CombatState | null;
+  currentEvent: CurrentEvent | null;
   shop: ShopItem[] | null;
   pendingReward: Reward[] | null;
   restUsed: boolean;
@@ -182,11 +233,13 @@ export interface CreateRunOptions {
 
 export type RunAction =
   | { type: "enter" }
+  | { type: "choose"; roomId: string }
   | { type: "play"; cardIds: string[] }
   | { type: "discard"; cardIds: string[] }
   | { type: "retreat" }
   | { type: "buy"; itemId: string }
   | { type: "rest" }
+  | { type: "event"; optionId: string }
   | { type: "claim"; rewardId: string }
   | { type: "skip" }
   | { type: "advance" };

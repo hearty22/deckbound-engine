@@ -408,7 +408,8 @@ var ENEMIES = {
     maxHp: 40,
     attack: 1,
     weakSuit: "hearts",
-    rewardChips: 10
+    rewardChips: 10,
+    rank: "rank1"
   },
   legacy: {
     id: "legacy",
@@ -416,7 +417,17 @@ var ENEMIES = {
     maxHp: 55,
     attack: 2,
     weakSuit: "diamonds",
-    rewardChips: 12
+    rewardChips: 12,
+    rank: "rank1"
+  },
+  "coffee-run": {
+    id: "coffee-run",
+    name: "Coffee Run",
+    maxHp: 50,
+    attack: 1,
+    weakSuit: "clubs",
+    rewardChips: 11,
+    rank: "rank1"
   },
   spike: {
     id: "spike",
@@ -424,23 +435,53 @@ var ENEMIES = {
     maxHp: 70,
     attack: 2,
     weakSuit: "clubs",
-    rewardChips: 14
+    rewardChips: 14,
+    rank: "rank2"
   },
-  auditor: {
-    id: "auditor",
-    name: "The Auditor",
-    maxHp: 85,
+  "merge-conflict": {
+    id: "merge-conflict",
+    name: "Merge Conflict",
+    maxHp: 80,
     attack: 2,
-    weakSuit: "spades",
-    rewardChips: 18
+    weakSuit: "diamonds",
+    rewardChips: 16,
+    rank: "rank2"
   },
   blackout: {
     id: "blackout",
     name: "Blackout",
-    maxHp: 100,
+    maxHp: 90,
     attack: 3,
     weakSuit: "hearts",
-    rewardChips: 20
+    rewardChips: 20,
+    rank: "rank2"
+  },
+  auditor: {
+    id: "auditor",
+    name: "The Auditor",
+    maxHp: 95,
+    attack: 2,
+    weakSuit: "spades",
+    rewardChips: 18,
+    rank: "elite"
+  },
+  overtime: {
+    id: "overtime",
+    name: "Overtime",
+    maxHp: 100,
+    attack: 3,
+    weakSuit: "clubs",
+    rewardChips: 22,
+    rank: "rank3"
+  },
+  consultant: {
+    id: "consultant",
+    name: "The Consultant",
+    maxHp: 110,
+    attack: 3,
+    weakSuit: "spades",
+    rewardChips: 24,
+    rank: "rank3"
   },
   "the-house": {
     id: "the-house",
@@ -448,8 +489,18 @@ var ENEMIES = {
     maxHp: 150,
     attack: 3,
     weakSuit: "spades",
-    rewardChips: 50
+    rewardChips: 50,
+    rank: "boss"
   }
+};
+var ENEMY_POOLS = {
+  rank1: ["intern", "legacy", "coffee-run"],
+  rank2: ["spike", "merge-conflict", "blackout"],
+  rank3: ["auditor", "overtime", "consultant"],
+  // The Auditor is the only true elite, but Blackout and The Consultant
+  // can appear as elites so the pool is never empty.
+  elite: ["auditor", "blackout", "consultant"],
+  boss: ["the-house"]
 };
 function getEnemy(id) {
   const enemy = ENEMIES[id];
@@ -457,6 +508,9 @@ function getEnemy(id) {
     throw new Error(`Unknown enemy: ${id}`);
   }
   return enemy;
+}
+function enemiesForRank(rank) {
+  return ENEMY_POOLS[rank].map(getEnemy);
 }
 
 // src/content/relics.ts
@@ -472,45 +526,558 @@ function relicPrice(relic) {
   return 10 + (relic.chips ?? 0) + (relic.mult ?? 0) * 8;
 }
 
-// src/content/rooms.ts
-function createActOneRooms() {
-  return [
-    { id: "lobby", type: "combat", name: "Lobby", enemyId: "intern" },
-    { id: "open-office", type: "combat", name: "Open Office", enemyId: "legacy" },
-    { id: "supply-closet", type: "shop", name: "Supply Closet" },
-    { id: "server-room", type: "combat", name: "Server Room", enemyId: "spike" },
-    { id: "break-room", type: "rest", name: "Break Room" },
-    { id: "audit-floor", type: "elite", name: "Audit Floor", enemyId: "auditor" },
-    { id: "vault", type: "shop", name: "Vault" },
-    { id: "the-house", type: "boss", name: "The House", enemyId: "the-house" }
-  ];
-}
-
 // src/run-utils.ts
 function cloneRun(run) {
   return {
     ...run,
     deck: [...run.deck],
     relics: [...run.relics],
-    rooms: [...run.rooms],
+    rooms: run.rooms.map((room) => ({ ...room, next: room.next ? [...room.next] : void 0 })),
+    visitedRoomIds: [...run.visitedRoomIds],
+    clearedRoomIds: [...run.clearedRoomIds],
     events: [...run.events],
+    currentEvent: run.currentEvent ? {
+      ...run.currentEvent,
+      outcome: run.currentEvent.outcome ? { ...run.currentEvent.outcome, effects: [...run.currentEvent.outcome.effects] } : null
+    } : null,
     shop: run.shop ? run.shop.map((item) => ({ ...item })) : null,
     pendingReward: run.pendingReward ? run.pendingReward.map((reward) => ({ ...reward })) : null
   };
 }
+function markCleared(run, roomId) {
+  if (!run.clearedRoomIds.includes(roomId)) {
+    run.clearedRoomIds.push(roomId);
+  }
+}
 function advanceAfterRoom(run) {
+  const room = run.rooms[run.roomIndex];
+  if (!room) {
+    throw new Error("The run has no current room");
+  }
   const next = cloneRun(run);
-  next.roomIndex += 1;
+  markCleared(next, room.id);
   next.roomEntered = false;
   next.currentCombat = null;
+  next.currentEvent = null;
   next.shop = null;
   next.pendingReward = null;
   next.restUsed = false;
-  if (next.roomIndex >= next.rooms.length) {
+  next.pendingChoice = false;
+  const exits = room.next ?? [];
+  if (exits.length === 0) {
     next.status = "won";
     next.events.push({ type: "run-won" });
+    return next;
   }
+  if (exits.length === 1) {
+    const targetIndex = next.rooms.findIndex((candidate) => candidate.id === exits[0]);
+    if (targetIndex < 0) {
+      throw new Error(`Unknown room: ${exits[0]}`);
+    }
+    next.roomIndex = targetIndex;
+    return next;
+  }
+  next.pendingChoice = true;
   return next;
+}
+
+// src/events.ts
+var EVENTS = {
+  "recruiter-offer": {
+    id: "recruiter-offer",
+    title: "La oferta del reclutador",
+    body: "Un reclutador con demasiado entusiasmo te ofrece un contrato temporal. El sueldo es bueno, las condiciones no tanto.",
+    options: [
+      {
+        id: "accept",
+        label: "Aceptar el contrato",
+        description: "Gan\xE1s 30 fichas y una carta nueva.",
+        effects: [
+          { type: "chips", amount: 30 },
+          { type: "add-card", count: 1 }
+        ]
+      },
+      {
+        id: "negotiate",
+        label: "Negociar",
+        description: "Gan\xE1s 45 fichas, pero perd\xE9s una carta del mazo.",
+        effects: [
+          { type: "chips", amount: 45 },
+          { type: "remove-card", count: 1 }
+        ]
+      },
+      {
+        id: "decline",
+        label: "Rechazar",
+        description: "No pasa nada. Segu\xEDs con tu mazo intacto.",
+        effects: [{ type: "nothing" }]
+      }
+    ]
+  },
+  "office-coffee": {
+    id: "office-coffee",
+    title: "Caf\xE9 de la oficina",
+    body: "La m\xE1quina de caf\xE9 todav\xEDa funciona. Hay una jarra entera y nadie mirando.",
+    options: [
+      {
+        id: "drink",
+        label: "Servirte un poco",
+        description: "Cur\xE1s 3 cartas.",
+        effects: [{ type: "heal", amount: 3 }]
+      },
+      {
+        id: "sell",
+        label: "Vender la jarra",
+        description: "Gan\xE1s 15 fichas.",
+        effects: [{ type: "chips", amount: 15 }]
+      }
+    ]
+  },
+  "the-audit": {
+    id: "the-audit",
+    title: "La auditor\xEDa",
+    body: "Un auditor aparece con una planilla y muchas preguntas. Quiere revisar tu mazo.",
+    options: [
+      {
+        id: "cooperate",
+        label: "Cooperar",
+        description: "Perd\xE9s una carta, pero te dejan seguir.",
+        effects: [{ type: "remove-card", count: 1 }]
+      },
+      {
+        id: "bribe",
+        label: "Coimear",
+        description: "Pag\xE1s 20 fichas y no revisan nada.",
+        requiresChips: 20,
+        effects: [{ type: "chips", amount: -20 }]
+      },
+      {
+        id: "refuse",
+        label: "Negarte",
+        description: "Te multan con 10 fichas.",
+        effects: [{ type: "chips", amount: -10 }]
+      }
+    ]
+  },
+  "lost-drawer": {
+    id: "lost-drawer",
+    title: "El caj\xF3n olvidado",
+    body: "Encontr\xE1s un caj\xF3n con cosas de alguien que se fue hace a\xF1os. Hay una reliquia y varias cartas.",
+    options: [
+      {
+        id: "take-relic",
+        label: "Quedarte la reliquia",
+        description: "Gan\xE1s una reliquia.",
+        effects: [{ type: "relic" }]
+      },
+      {
+        id: "take-cards",
+        label: "Quedarte las cartas",
+        description: "Agreg\xE1s una carta, pero perd\xE9s dos.",
+        effects: [
+          { type: "add-card", count: 1 },
+          { type: "remove-card", count: 2 }
+        ]
+      }
+    ]
+  },
+  overtime: {
+    id: "overtime",
+    title: "Horas extra",
+    body: "El jefe necesita que te quedes hasta tarde. Otra vez. Promete compensarlo.",
+    options: [
+      {
+        id: "stay",
+        label: "Quedarte",
+        description: "Gan\xE1s 40 fichas, pero perd\xE9s dos cartas.",
+        effects: [
+          { type: "chips", amount: 40 },
+          { type: "remove-card", count: 2 }
+        ]
+      },
+      {
+        id: "leave",
+        label: "Irte",
+        description: "No gan\xE1s nada, pero el mazo queda intacto.",
+        effects: [{ type: "nothing" }]
+      }
+    ]
+  },
+  "vending-machine": {
+    id: "vending-machine",
+    title: "La m\xE1quina expendedora",
+    body: "La m\xE1quina tiene una carta pegada detr\xE1s del vidrio. Tambi\xE9n tiene un cartel que dice que no devuelve el cambio.",
+    options: [
+      {
+        id: "buy",
+        label: "Pagar 10 fichas",
+        description: "Gan\xE1s una carta nueva.",
+        requiresChips: 10,
+        effects: [
+          { type: "chips", amount: -10 },
+          { type: "add-card", count: 1 }
+        ]
+      },
+      {
+        id: "shake",
+        label: "Sacudirla",
+        description: "Gan\xE1s 8 fichas, pero perd\xE9s una carta.",
+        effects: [
+          { type: "chips", amount: 8 },
+          { type: "remove-card", count: 1 }
+        ]
+      },
+      {
+        id: "walk",
+        label: "Seguir caminando",
+        description: "No pasa nada.",
+        effects: [{ type: "nothing" }]
+      }
+    ]
+  },
+  "server-closet": {
+    id: "server-closet",
+    title: "El armario del servidor",
+    body: "Un armario lleno de cables y una caja de cartas de repuesto. Tambi\xE9n hay una nota que dice 'no tocar'.",
+    options: [
+      {
+        id: "restock",
+        label: "Reponer cartas",
+        description: "Cur\xE1s 2 cartas.",
+        effects: [{ type: "heal", amount: 2 }]
+      },
+      {
+        id: "scrap",
+        label: "Vender repuestos",
+        description: "Gan\xE1s 20 fichas.",
+        effects: [{ type: "chips", amount: 20 }]
+      }
+    ]
+  },
+  "exit-interview": {
+    id: "exit-interview",
+    title: "Entrevista de salida",
+    body: "Alguien de recursos humanos quiere saber qu\xE9 opin\xE1s de la empresa. Toma notas con mucho cuidado.",
+    options: [
+      {
+        id: "honest",
+        label: "Ser honesto",
+        description: "Gan\xE1s una carta y 10 fichas.",
+        effects: [
+          { type: "add-card", count: 1 },
+          { type: "chips", amount: 10 }
+        ]
+      },
+      {
+        id: "diplomatic",
+        label: "Ser diplom\xE1tico",
+        description: "Gan\xE1s 25 fichas.",
+        effects: [{ type: "chips", amount: 25 }]
+      }
+    ]
+  }
+};
+var EVENT_IDS = Object.keys(EVENTS);
+function getEvent(id) {
+  const event = EVENTS[id];
+  if (!event) {
+    throw new Error(`Unknown event: ${id}`);
+  }
+  return event;
+}
+function randomCard(run, source) {
+  const rng = createRng(`${run.seed}:event:${source}`);
+  const base = createStandardDeck()[rng.int(52)];
+  const bonusChips = rng.int(4);
+  return {
+    ...base,
+    id: `${base.id}-${source}`,
+    ...bonusChips > 0 ? { bonusChips } : {}
+  };
+}
+function addCards(run, count, source) {
+  return Array.from(
+    { length: count },
+    (_, index) => randomCard(run, `${run.rooms[run.roomIndex]?.id ?? run.roomIndex}-${source}-${index}`)
+  );
+}
+function removeCards(run, count, source) {
+  if (run.deck.length <= 1) {
+    return [];
+  }
+  const rng = createRng(
+    `${run.seed}:event:${run.rooms[run.roomIndex]?.id ?? run.roomIndex}:${source}:remove`
+  );
+  const pool = [...run.deck];
+  const removed = [];
+  const max = Math.min(count, run.deck.length - 1);
+  for (let index = 0; index < max; index += 1) {
+    const pick = rng.int(pool.length);
+    const [card] = pool.splice(pick, 1);
+    if (card) {
+      removed.push(card);
+    }
+  }
+  run.deck = run.deck.filter((card) => !removed.some((item) => item.id === card.id));
+  return removed;
+}
+function addRelic(run) {
+  const available = RELIC_POOL.filter(
+    (relic2) => !run.relics.some((owned) => owned.id === relic2.id)
+  );
+  if (available.length === 0) {
+    return null;
+  }
+  const rng = createRng(`${run.seed}:event:${run.rooms[run.roomIndex]?.id ?? run.roomIndex}:relic`);
+  const relic = available[rng.int(available.length)];
+  run.relics.push(relic);
+  return relic.name;
+}
+function applyEffect(run, effect) {
+  switch (effect.type) {
+    case "chips": {
+      const before = run.chips;
+      run.chips = Math.max(0, run.chips + effect.amount);
+      if (effect.amount >= 0) {
+        return `+${run.chips - before} fichas`;
+      }
+      return `-${before - run.chips} fichas`;
+    }
+    case "heal": {
+      const cards = addCards(run, effect.amount, "heal");
+      run.deck.push(...cards);
+      return `+${cards.length} cartas al mazo`;
+    }
+    case "add-card": {
+      const cards = addCards(run, effect.count, "add");
+      run.deck.push(...cards);
+      return `+${cards.length} carta${cards.length === 1 ? "" : "s"}`;
+    }
+    case "remove-card": {
+      const removed = removeCards(run, effect.count, "remove");
+      if (removed.length === 0) {
+        return "no se removi\xF3 ninguna carta";
+      }
+      return `-${removed.length} carta${removed.length === 1 ? "" : "s"}`;
+    }
+    case "relic": {
+      const name = addRelic(run);
+      return name ? `reliquia: ${name}` : "no quedaban reliquias";
+    }
+    case "nothing":
+      return "sin cambios";
+  }
+}
+function chooseEventOption(run, optionId) {
+  if (run.status !== "active") {
+    throw new Error(`Run is already ${run.status}`);
+  }
+  if (!run.currentEvent) {
+    throw new Error("No event is open");
+  }
+  if (run.currentEvent.resolved) {
+    throw new Error("This event was already resolved");
+  }
+  const event = getEvent(run.currentEvent.eventId);
+  const option = event.options.find((entry) => entry.id === optionId);
+  if (!option) {
+    throw new Error(`Unknown event option: ${optionId}`);
+  }
+  if (option.requiresChips !== void 0 && run.chips < option.requiresChips) {
+    throw new Error(`You need ${option.requiresChips} chips`);
+  }
+  const next = cloneRun(run);
+  const effects = option.effects.map((effect) => applyEffect(next, effect));
+  const outcome = {
+    message: `${option.label}: ${effects.filter((item) => item !== "sin cambios").join(", ") || "sin cambios"}.`,
+    effects
+  };
+  next.currentEvent = {
+    eventId: run.currentEvent.eventId,
+    resolved: true,
+    outcome
+  };
+  next.events.push({
+    type: "event-resolved",
+    eventId: run.currentEvent.eventId,
+    optionId
+  });
+  return next;
+}
+function getEventOptions(event) {
+  return event.options;
+}
+
+// src/content/rooms.ts
+var COMBAT_NAMES = [
+  "Open Office",
+  "Server Room",
+  "Parking Lot",
+  "Print Room",
+  "Meeting Room",
+  "Data Center",
+  "Warehouse",
+  "Loading Dock"
+];
+var ELITE_NAMES = ["Audit Floor", "Blackout Wing", "War Room"];
+var SHOP_NAMES = ["Supply Closet", "Vault", "Corner Store"];
+var REST_NAMES = ["Break Room", "Rooftop", "Quiet Room"];
+var EVENT_NAMES = [
+  "HR Office",
+  "Coffee Machine",
+  "Lost & Found",
+  "Server Closet",
+  "Mail Room",
+  "Exit Interview"
+];
+var ROW_TYPES = {
+  1: ["combat", "combat"],
+  2: ["combat", "combat", "event"],
+  3: ["combat", "elite", "event"],
+  4: ["combat", "shop", "rest"],
+  5: ["combat", "elite", "event"],
+  6: ["combat", "rest", "shop"],
+  7: ["elite", "elite", "event"]
+};
+var ROW_COUNTS = [1, 2, 3, 2, 3, 2, 3, 2, 1];
+function namesFor(type) {
+  switch (type) {
+    case "combat":
+      return COMBAT_NAMES;
+    case "elite":
+      return ELITE_NAMES;
+    case "shop":
+      return SHOP_NAMES;
+    case "rest":
+      return REST_NAMES;
+    case "event":
+      return EVENT_NAMES;
+    case "boss":
+      return ["The House"];
+  }
+}
+function createNamePicker(seed, type) {
+  const names = namesFor(type);
+  const rng = createRng(`${seed}:names:${type}`);
+  let pool = rng.shuffle(names);
+  return () => {
+    if (pool.length === 0) {
+      pool = rng.shuffle(names);
+    }
+    return pool.pop();
+  };
+}
+function rankForRow(row) {
+  if (row <= 2) {
+    return "rank1";
+  }
+  if (row <= 5) {
+    return "rank2";
+  }
+  return "rank3";
+}
+function createEnemyPicker(seed) {
+  const rng = createRng(`${seed}:enemies`);
+  const used = /* @__PURE__ */ new Set();
+  return (rank) => {
+    const fresh = ENEMY_POOLS[rank].filter((id2) => !used.has(id2));
+    const pool = fresh.length > 0 ? fresh : [...ENEMY_POOLS[rank]];
+    const id = pool[rng.int(pool.length)];
+    used.add(id);
+    return id;
+  };
+}
+function createEventPicker(seed) {
+  const rng = createRng(`${seed}:events`);
+  let pool = rng.shuffle([...EVENT_IDS]);
+  return () => {
+    if (pool.length === 0) {
+      pool = rng.shuffle([...EVENT_IDS]);
+    }
+    return pool.pop();
+  };
+}
+function connectRows(previous, next) {
+  if (previous.length === 1) {
+    previous[0].next = next.map((room) => room.id);
+    return;
+  }
+  for (const room of previous) {
+    const position = (room.column ?? 0) / Math.max(1, previous.length - 1);
+    const targets = next.filter((candidate) => {
+      const candidatePosition = (candidate.column ?? 0) / Math.max(1, next.length - 1);
+      return Math.abs(position - candidatePosition) <= 0.55;
+    });
+    room.next = (targets.length > 0 ? targets : [next[0]]).map((target) => target.id);
+  }
+  for (const candidate of next) {
+    const hasIncoming = previous.some((room) => room.next?.includes(candidate.id));
+    if (hasIncoming) {
+      continue;
+    }
+    const nearest = previous.reduce(
+      (best, room) => {
+        const roomPosition = (room.column ?? 0) / Math.max(1, previous.length - 1);
+        const candidatePosition = (candidate.column ?? 0) / Math.max(1, next.length - 1);
+        const distance = Math.abs(roomPosition - candidatePosition);
+        return distance < best.distance ? { room, distance } : best;
+      },
+      { room: previous[0], distance: Number.POSITIVE_INFINITY }
+    );
+    nearest.room.next = [...nearest.room.next ?? [], candidate.id];
+  }
+}
+function createActMap(seed) {
+  const rng = createRng(`${seed}:layout`);
+  const enemyPicker = createEnemyPicker(seed);
+  const eventPicker = createEventPicker(seed);
+  const namePickers = /* @__PURE__ */ new Map();
+  const rows = [];
+  for (let row = 0; row < ROW_COUNTS.length; row += 1) {
+    const count = ROW_COUNTS[row];
+    const types = row === 0 ? ["combat"] : row === ROW_COUNTS.length - 1 ? ["boss"] : rng.shuffle([...ROW_TYPES[row]]);
+    const rooms = [];
+    for (let column = 0; column < count; column += 1) {
+      const type = types[column];
+      let name;
+      if (row === 0) {
+        name = "Lobby";
+      } else if (type === "boss") {
+        name = "The House";
+      } else {
+        if (!namePickers.has(type)) {
+          namePickers.set(type, createNamePicker(seed, type));
+        }
+        name = namePickers.get(type)();
+      }
+      const room = {
+        id: `r${row}c${column}`,
+        type,
+        name,
+        row,
+        column,
+        next: []
+      };
+      if (row === 0) {
+        room.enemyId = "intern";
+      } else if (type === "combat" || type === "elite") {
+        room.enemyId = enemyPicker(type === "elite" ? "elite" : rankForRow(row));
+      } else if (type === "event") {
+        room.eventId = eventPicker();
+      } else if (type === "boss") {
+        room.enemyId = "the-house";
+      }
+      rooms.push(room);
+    }
+    rows.push(rooms);
+  }
+  for (let row = 0; row < rows.length - 1; row += 1) {
+    connectRows(rows[row], rows[row + 1]);
+  }
+  return rows.flat();
+}
+function createActOneRooms(seed = "act-one") {
+  return createActMap(seed);
 }
 
 // src/shop.ts
@@ -539,6 +1106,9 @@ function relicDescription(relic) {
   }
   return parts.join(" \xB7 ");
 }
+function roomKey(run) {
+  return run.rooms[run.roomIndex]?.id ?? String(run.roomIndex);
+}
 function createHealCards(run, amount, source) {
   const rng = createRng(`${run.seed}:${source}`);
   return Array.from({ length: amount }, (_, index) => {
@@ -547,10 +1117,11 @@ function createHealCards(run, amount, source) {
   });
 }
 function generateShop(run) {
-  const rng = createRng(`${run.seed}:shop:${run.roomIndex}`);
+  const key = roomKey(run);
+  const rng = createRng(`${run.seed}:shop:${key}`);
   const items = [];
   for (let index = 0; index < 2; index += 1) {
-    const source = `shop-${run.roomIndex}-card-${index}`;
+    const source = `shop-${key}-card-${index}`;
     const card = pickCard(rng, source);
     items.push({
       id: source,
@@ -568,7 +1139,7 @@ function generateShop(run) {
   if (availableRelics.length > 0) {
     const relic = availableRelics[rng.int(availableRelics.length)];
     items.push({
-      id: `shop-${run.roomIndex}-relic`,
+      id: `shop-${key}-relic`,
       kind: "relic",
       name: relic.name,
       description: relicDescription(relic),
@@ -578,7 +1149,7 @@ function generateShop(run) {
     });
   }
   items.push({
-    id: `shop-${run.roomIndex}-heal`,
+    id: `shop-${key}-heal`,
     kind: "heal",
     name: "Vendaje",
     description: "Agrega 3 cartas a tu mazo.",
@@ -589,9 +1160,10 @@ function generateShop(run) {
   return items;
 }
 function generateRewards(run) {
-  const rng = createRng(`${run.seed}:reward:${run.roomIndex}`);
+  const key = roomKey(run);
+  const rng = createRng(`${run.seed}:reward:${key}`);
   return Array.from({ length: 3 }, (_, index) => {
-    const source = `reward-${run.roomIndex}-${index}`;
+    const source = `reward-${key}-${index}`;
     return { id: source, card: pickCard(rng, source) };
   });
 }
@@ -620,7 +1192,7 @@ function buyShopItem(run, itemId) {
   } else if (item.kind === "relic" && item.relic) {
     next.relics.push(item.relic);
   } else if (item.kind === "heal" && item.healAmount) {
-    next.deck.push(...createHealCards(next, item.healAmount, `heal-${next.roomIndex}-${item.id}`));
+    next.deck.push(...createHealCards(next, item.healAmount, `heal-${roomKey(next)}-${item.id}`));
   }
   next.events.push({ type: "item-bought", itemId: item.id, price: item.price });
   return next;
@@ -672,7 +1244,7 @@ function useRest(run) {
     throw new Error("This rest room was already used");
   }
   const next = cloneRun(run);
-  const cards = createHealCards(next, 3, `rest-${next.roomIndex}`);
+  const cards = createHealCards(next, 3, `rest-${roomKey(next)}`);
   next.deck.push(...cards);
   next.restUsed = true;
   next.events.push({ type: "rest-used", healed: cards.length });
@@ -680,11 +1252,26 @@ function useRest(run) {
 }
 
 // src/run.ts
-function createRun(options) {
-  const rooms = options.rooms ? [...options.rooms] : createActOneRooms();
+function normalizeRooms(rooms) {
   if (rooms.length === 0) {
     throw new Error("A run requires at least one room");
   }
+  const nextRooms = rooms.map((room, index) => ({
+    ...room,
+    next: room.next ? [...room.next] : rooms[index + 1] ? [rooms[index + 1].id] : []
+  }));
+  const ids = new Set(nextRooms.map((room) => room.id));
+  for (const room of nextRooms) {
+    for (const id of room.next ?? []) {
+      if (!ids.has(id)) {
+        throw new Error(`Room ${room.id} points to unknown room ${id}`);
+      }
+    }
+  }
+  return nextRooms;
+}
+function createRun(options) {
+  const rooms = options.rooms ? normalizeRooms(options.rooms) : createActMap(options.seed);
   return {
     seed: options.seed,
     deck: [...options.deck ?? createStarterDeck()],
@@ -694,7 +1281,11 @@ function createRun(options) {
     roomIndex: 0,
     rooms,
     roomEntered: false,
+    pendingChoice: false,
+    visitedRoomIds: [],
+    clearedRoomIds: [],
     currentCombat: null,
+    currentEvent: null,
     shop: null,
     pendingReward: null,
     restUsed: false,
@@ -709,12 +1300,31 @@ function getCurrentRoom(run) {
   }
   return room;
 }
+function getNextRoomIds(run) {
+  return [...getCurrentRoom(run).next ?? []];
+}
+function getNextRooms(run) {
+  const ids = getNextRoomIds(run);
+  return ids.map((id) => {
+    const room = run.rooms.find((candidate) => candidate.id === id);
+    if (!room) {
+      throw new Error(`Unknown room: ${id}`);
+    }
+    return room;
+  });
+}
 function startRoom(run, enemies = ENEMIES) {
   if (run.status !== "active") {
     throw new Error(`Run is already ${run.status}`);
   }
+  if (run.pendingChoice) {
+    throw new Error("Choose the next room first");
+  }
   if (run.currentCombat) {
     throw new Error("A combat is already in progress");
+  }
+  if (run.currentEvent) {
+    throw new Error("Resolve the current event first");
   }
   if (run.pendingReward) {
     throw new Error("Claim or skip the pending reward first");
@@ -728,6 +1338,10 @@ function startRoom(run, enemies = ENEMIES) {
   next.shop = null;
   next.pendingReward = null;
   next.restUsed = false;
+  next.currentEvent = null;
+  if (!next.visitedRoomIds.includes(room.id)) {
+    next.visitedRoomIds.push(room.id);
+  }
   next.events.push({ type: "room-entered", roomId: room.id, roomName: room.name });
   if (room.type === "shop") {
     next.shop = generateShop(next);
@@ -740,6 +1354,17 @@ function startRoom(run, enemies = ENEMIES) {
   if (room.type === "rest") {
     return next;
   }
+  if (room.type === "event") {
+    if (!room.eventId) {
+      throw new Error(`Room ${room.id} requires an event`);
+    }
+    next.currentEvent = {
+      eventId: room.eventId,
+      resolved: false,
+      outcome: null
+    };
+    return next;
+  }
   if (!room.enemyId) {
     throw new Error(`Room ${room.id} requires an enemy`);
   }
@@ -750,10 +1375,15 @@ function startRoom(run, enemies = ENEMIES) {
   next.currentCombat = startCombat({
     deck: next.deck,
     enemy,
-    seed: `${next.seed}:room:${next.roomIndex}`,
+    seed: `${next.seed}:room:${room.id}`,
     relics: next.relics
   });
   return next;
+}
+function markCleared2(run, roomId) {
+  if (!run.clearedRoomIds.includes(roomId)) {
+    run.clearedRoomIds.push(roomId);
+  }
 }
 function resolveCombat(run, combat) {
   if (!combat) {
@@ -773,6 +1403,7 @@ function resolveCombat(run, combat) {
     });
     if (room.type === "boss") {
       next.status = "won";
+      markCleared2(next, room.id);
       next.events.push({ type: "run-won" });
     } else {
       next.pendingReward = generateRewards(next);
@@ -819,13 +1450,47 @@ function advanceRoom(run) {
   if (run.status !== "active") {
     throw new Error(`Run is already ${run.status}`);
   }
+  if (run.pendingChoice) {
+    throw new Error("Choose the next room first");
+  }
   if (run.currentCombat) {
     throw new Error("Finish the combat before advancing");
   }
   if (run.pendingReward) {
     throw new Error("Claim or skip the reward first");
   }
+  if (run.currentEvent && !run.currentEvent.resolved) {
+    throw new Error("Resolve the event before advancing");
+  }
   return advanceAfterRoom(run);
+}
+function chooseRoom(run, roomId) {
+  if (run.status !== "active") {
+    throw new Error(`Run is already ${run.status}`);
+  }
+  if (!run.pendingChoice) {
+    throw new Error("There is no room choice pending");
+  }
+  const current = getCurrentRoom(run);
+  const exits = current.next ?? [];
+  if (!exits.includes(roomId)) {
+    throw new Error(`Room ${roomId} is not reachable from ${current.id}`);
+  }
+  const targetIndex = run.rooms.findIndex((room) => room.id === roomId);
+  if (targetIndex < 0) {
+    throw new Error(`Unknown room: ${roomId}`);
+  }
+  const next = cloneRun(run);
+  next.roomIndex = targetIndex;
+  next.pendingChoice = false;
+  next.roomEntered = false;
+  next.currentCombat = null;
+  next.currentEvent = null;
+  next.shop = null;
+  next.pendingReward = null;
+  next.restUsed = false;
+  next.events.push({ type: "room-chosen", roomId });
+  return next;
 }
 function getRunSummary(run) {
   return {
@@ -835,18 +1500,21 @@ function getRunSummary(run) {
     deckSize: run.deck.length,
     relics: run.relics.length,
     roomIndex: run.roomIndex,
-    roomName: getCurrentRoom(run).name
+    roomName: getCurrentRoom(run).name,
+    roomsCleared: run.clearedRoomIds.length
   };
 }
 
 // src/version.ts
-var ENGINE_VERSION = "0.4.0";
+var ENGINE_VERSION = "0.5.0";
 
 // src/replay.ts
 function applyAction(run, action) {
   switch (action.type) {
     case "enter":
       return startRoom(run);
+    case "choose":
+      return chooseRoom(run, action.roomId);
     case "play":
       return playRunHand(run, action.cardIds);
     case "discard":
@@ -857,6 +1525,8 @@ function applyAction(run, action) {
       return buyShopItem(run, action.itemId);
     case "rest":
       return useRest(run);
+    case "event":
+      return chooseEventOption(run, action.optionId);
     case "claim":
       return claimReward(run, action.rewardId);
     case "skip":
@@ -866,7 +1536,7 @@ function applyAction(run, action) {
   }
 }
 function scoreRun(run) {
-  const roomsCleared = run.status === "won" ? run.rooms.length : run.roomIndex;
+  const roomsCleared = run.clearedRoomIds.length;
   const score = run.totalChipsEarned + run.deck.length * 5 + roomsCleared * 10 + (run.status === "won" ? 100 : 0) + run.relics.length * 8;
   return {
     score,
@@ -894,7 +1564,10 @@ function replayRun(log) {
 }
 export {
   ENEMIES,
+  ENEMY_POOLS,
   ENGINE_VERSION,
+  EVENTS,
+  EVENT_IDS,
   HAND_RANK_ORDER,
   HAND_SIZE,
   RANKS,
@@ -904,7 +1577,10 @@ export {
   advanceRoom,
   buyShopItem,
   cardChips,
+  chooseEventOption,
+  chooseRoom,
   claimReward,
+  createActMap,
   createActOneRooms,
   createRng,
   createRun,
@@ -912,11 +1588,16 @@ export {
   createStarterDeck,
   discardCards,
   discardRunCards,
+  enemiesForRank,
   evaluateHand,
   generateRewards,
   generateShop,
   getCurrentRoom,
   getEnemy,
+  getEvent,
+  getEventOptions,
+  getNextRoomIds,
+  getNextRooms,
   getRemainingDeck,
   getRunSummary,
   handRankValue,

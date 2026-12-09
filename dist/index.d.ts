@@ -32,6 +32,7 @@ interface ScoreResult {
     damage: number;
     weakCards: number;
 }
+type EnemyRank = "rank1" | "rank2" | "rank3" | "elite" | "boss";
 interface Enemy {
     id: string;
     name: string;
@@ -40,6 +41,7 @@ interface Enemy {
     attack: number;
     weakSuit: Suit;
     rewardChips: number;
+    rank?: EnemyRank;
 }
 type CombatStatus = "active" | "won" | "retreated" | "lost";
 type CombatEvent = {
@@ -88,12 +90,18 @@ interface StartCombatOptions {
     discards?: number;
     relics?: readonly Relic[];
 }
-type RoomType = "combat" | "elite" | "shop" | "rest" | "boss";
+type RoomType = "combat" | "elite" | "shop" | "rest" | "event" | "boss";
 interface Room {
     id: string;
     type: RoomType;
     name: string;
     enemyId?: string;
+    eventId?: string;
+    /** Row and column place the room on the act map. */
+    row?: number;
+    column?: number;
+    /** Rooms reachable after this one. A room with no exits ends the act. */
+    next?: string[];
 }
 type RunStatus = "active" | "won" | "lost";
 type ShopItemKind = "card" | "relic" | "heal";
@@ -111,6 +119,46 @@ interface ShopItem {
 interface Reward {
     id: string;
     card: Card;
+}
+type EventEffect = {
+    type: "chips";
+    amount: number;
+} | {
+    type: "heal";
+    amount: number;
+} | {
+    type: "add-card";
+    count: number;
+} | {
+    type: "remove-card";
+    count: number;
+} | {
+    type: "relic";
+} | {
+    type: "nothing";
+};
+interface EventOption {
+    id: string;
+    label: string;
+    description: string;
+    effects: EventEffect[];
+    /** Minimum chips required to pick this option. */
+    requiresChips?: number;
+}
+interface GameEvent {
+    id: string;
+    title: string;
+    body: string;
+    options: EventOption[];
+}
+interface EventOutcome {
+    message: string;
+    effects: string[];
+}
+interface CurrentEvent {
+    eventId: string;
+    resolved: boolean;
+    outcome: EventOutcome | null;
 }
 type RunEvent = {
     type: "run-started";
@@ -142,6 +190,13 @@ type RunEvent = {
     type: "combat-retreated";
     enemyId: string;
 } | {
+    type: "room-chosen";
+    roomId: string;
+} | {
+    type: "event-resolved";
+    eventId: string;
+    optionId: string;
+} | {
     type: "run-won";
 } | {
     type: "run-lost";
@@ -155,7 +210,12 @@ interface RunState {
     roomIndex: number;
     rooms: Room[];
     roomEntered: boolean;
+    /** True when the current room is complete and the player must pick an exit. */
+    pendingChoice: boolean;
+    visitedRoomIds: string[];
+    clearedRoomIds: string[];
     currentCombat: CombatState | null;
+    currentEvent: CurrentEvent | null;
     shop: ShopItem[] | null;
     pendingReward: Reward[] | null;
     restUsed: boolean;
@@ -171,6 +231,9 @@ interface CreateRunOptions {
 type RunAction = {
     type: "enter";
 } | {
+    type: "choose";
+    roomId: string;
+} | {
     type: "play";
     cardIds: string[];
 } | {
@@ -183,6 +246,9 @@ type RunAction = {
     itemId: string;
 } | {
     type: "rest";
+} | {
+    type: "event";
+    optionId: string;
 } | {
     type: "claim";
     rewardId: string;
@@ -225,13 +291,28 @@ declare function getRemainingDeck(state: CombatState): Card[];
 declare function isCombatOver(state: CombatState): boolean;
 
 declare const ENEMIES: Record<string, Enemy>;
+/** Enemies available for each rank. Map generation draws from these pools. */
+declare const ENEMY_POOLS: Record<EnemyRank, readonly string[]>;
 declare function getEnemy(id: string): Enemy;
+declare function enemiesForRank(rank: EnemyRank): Enemy[];
 
 declare const RELIC_POOL: readonly Relic[];
 declare function relicPrice(relic: Relic): number;
 
-/** First act: a linear path with two shops and a rest room. */
-declare function createActOneRooms(): Room[];
+/**
+ * Builds the act map. The layout is a 9-row graph: Lobby, seven rows of
+ * two or three rooms, and The House. Every row reaches the next one, so
+ * there are always several paths from start to boss.
+ */
+declare function createActMap(seed: string): Room[];
+/** Linear act kept for tests and consumers that pass their own rooms. */
+declare function createActOneRooms(seed?: string): Room[];
+
+declare const EVENTS: Record<string, GameEvent>;
+declare const EVENT_IDS: string[];
+declare function getEvent(id: string): GameEvent;
+declare function chooseEventOption(run: RunState, optionId: string): RunState;
+declare function getEventOptions(event: GameEvent): readonly EventOption[];
 
 /** Relative strength of a hand rank. Higher is better. */
 declare function handRankValue(rank: HandRank): number;
@@ -269,11 +350,14 @@ declare function createRng(seed: string): Rng;
 
 declare function createRun(options: CreateRunOptions): RunState;
 declare function getCurrentRoom(run: RunState): Room;
+declare function getNextRoomIds(run: RunState): string[];
+declare function getNextRooms(run: RunState): Room[];
 declare function startRoom(run: RunState, enemies?: Readonly<Record<string, Enemy>>): RunState;
 declare function playRunHand(run: RunState, cardIds: readonly string[]): RunState;
 declare function discardRunCards(run: RunState, cardIds: readonly string[]): RunState;
 declare function retreatRun(run: RunState): RunState;
 declare function advanceRoom(run: RunState): RunState;
+declare function chooseRoom(run: RunState, roomId: string): RunState;
 interface RunSummary {
     status: RunState["status"];
     chips: number;
@@ -282,6 +366,7 @@ interface RunSummary {
     relics: number;
     roomIndex: number;
     roomName: string;
+    roomsCleared: number;
 }
 declare function getRunSummary(run: RunState): RunSummary;
 
@@ -298,7 +383,7 @@ declare function claimReward(run: RunState, rewardId: string): RunState;
 declare function skipReward(run: RunState): RunState;
 declare function useRest(run: RunState): RunState;
 
-declare const ENGINE_VERSION = "0.4.0";
+declare const ENGINE_VERSION = "0.5.0";
 
-export { ENEMIES, ENGINE_VERSION, HAND_RANK_ORDER, HAND_SIZE, RANKS, RELIC_POOL, SUITS, SUIT_SYMBOLS, advanceRoom, buyShopItem, cardChips, claimReward, createActOneRooms, createRng, createRun, createStandardDeck, createStarterDeck, discardCards, discardRunCards, evaluateHand, generateRewards, generateShop, getCurrentRoom, getEnemy, getRemainingDeck, getRunSummary, handRankValue, hashSeed, isCombatOver, playHand, playRunHand, rankValue, relicPrice, replayRun, retreatCombat, retreatRun, scoreHand, scoreRun, skipReward, startCombat, startRoom, useRest };
-export type { Card, CombatEvent, CombatState, CombatStatus, CreateRunOptions, Enemy, HandRank, HandResult, Rank, Relic, Reward, Rng, Room, RoomType, RunAction, RunEvent, RunLog, RunScore, RunState, RunStatus, RunSummary, ScoreOptions, ScoreResult, ShopItem, ShopItemKind, StartCombatOptions, Suit };
+export { ENEMIES, ENEMY_POOLS, ENGINE_VERSION, EVENTS, EVENT_IDS, HAND_RANK_ORDER, HAND_SIZE, RANKS, RELIC_POOL, SUITS, SUIT_SYMBOLS, advanceRoom, buyShopItem, cardChips, chooseEventOption, chooseRoom, claimReward, createActMap, createActOneRooms, createRng, createRun, createStandardDeck, createStarterDeck, discardCards, discardRunCards, enemiesForRank, evaluateHand, generateRewards, generateShop, getCurrentRoom, getEnemy, getEvent, getEventOptions, getNextRoomIds, getNextRooms, getRemainingDeck, getRunSummary, handRankValue, hashSeed, isCombatOver, playHand, playRunHand, rankValue, relicPrice, replayRun, retreatCombat, retreatRun, scoreHand, scoreRun, skipReward, startCombat, startRoom, useRest };
+export type { Card, CombatEvent, CombatState, CombatStatus, CreateRunOptions, CurrentEvent, Enemy, EnemyRank, EventEffect, EventOption, EventOutcome, GameEvent, HandRank, HandResult, Rank, Relic, Reward, Rng, Room, RoomType, RunAction, RunEvent, RunLog, RunScore, RunState, RunStatus, RunSummary, ScoreOptions, ScoreResult, ShopItem, ShopItemKind, StartCombatOptions, Suit };
