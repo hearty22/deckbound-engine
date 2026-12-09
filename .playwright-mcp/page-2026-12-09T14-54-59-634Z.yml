@@ -1,6 +1,0 @@
-- generic [active]:
-    - generic:
-        - paragraph [ref=f1e17]: Loading Netlify dashboard…
-        - status [ref=f1e18]
-        - paragraph [ref=f1e34]: Loading Netlify dashboard…
-        - region "Notifications alt+T"
