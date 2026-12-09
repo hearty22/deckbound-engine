@@ -20,7 +20,7 @@ The package is consumed directly from GitHub, pinned by tag:
 ```json
 {
   "dependencies": {
-    "@hearty22/deckbound-engine": "github:hearty22/deckbound-engine#v0.1.0"
+    "@hearty22/deckbound-engine": "github:hearty22/deckbound-engine#v0.3.1"
   }
 }
 ```
