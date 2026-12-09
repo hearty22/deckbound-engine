@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Added `RunLog`, `RunAction` and `replayRun`.
+- Added `scoreRun` for leaderboard scoring.
+- Added `ENGINE_VERSION` to identify rule changes.
+- Added 6 replay tests. The engine now has 75 tests.
+- Removed Playwright artifacts from the package repository.
+
 ## 0.3.0
 
 - Added shops with cards, relics and healing.

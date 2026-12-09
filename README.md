@@ -20,7 +20,7 @@ The package is consumed directly from GitHub, pinned by tag:
 ```json
 {
   "dependencies": {
-    "@hearty22/deckbound-engine": "github:hearty22/deckbound-engine#v0.3.1"
+    "@hearty22/deckbound-engine": "github:hearty22/deckbound-engine#v0.4.0"
   }
 }
 ```
@@ -114,6 +114,15 @@ const afterReward = afterHand.pendingReward
 
 - `useRest(run)` adds three cards to the deck once per rest room.
 - `restUsed` tracks whether the current rest room was used.
+
+### Replay
+
+- `ENGINE_VERSION` identifies the rules version. The client sends it with each run.
+- `replayRun(log)` applies a `RunLog` and returns the same terminal state the client produced.
+- `scoreRun(run)` computes the leaderboard score from a terminal run.
+- The API uses replay to reject runs whose claimed score does not match the engine.
+
+A run log records the seed and the ordered actions: enter, play, discard, retreat, buy, rest, claim, skip and advance.
 
 ### RNG
 

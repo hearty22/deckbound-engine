@@ -838,8 +838,63 @@ function getRunSummary(run) {
     roomName: getCurrentRoom(run).name
   };
 }
+
+// src/version.ts
+var ENGINE_VERSION = "0.4.0";
+
+// src/replay.ts
+function applyAction(run, action) {
+  switch (action.type) {
+    case "enter":
+      return startRoom(run);
+    case "play":
+      return playRunHand(run, action.cardIds);
+    case "discard":
+      return discardRunCards(run, action.cardIds);
+    case "retreat":
+      return retreatRun(run);
+    case "buy":
+      return buyShopItem(run, action.itemId);
+    case "rest":
+      return useRest(run);
+    case "claim":
+      return claimReward(run, action.rewardId);
+    case "skip":
+      return skipReward(run);
+    case "advance":
+      return advanceRoom(run);
+  }
+}
+function scoreRun(run) {
+  const roomsCleared = run.status === "won" ? run.rooms.length : run.roomIndex;
+  const score = run.totalChipsEarned + run.deck.length * 5 + roomsCleared * 10 + (run.status === "won" ? 100 : 0) + run.relics.length * 8;
+  return {
+    score,
+    status: run.status,
+    totalChipsEarned: run.totalChipsEarned,
+    deckSize: run.deck.length,
+    roomsCleared,
+    relics: run.relics.length
+  };
+}
+function replayRun(log) {
+  if (log.version !== 1) {
+    throw new Error(`Unsupported run log version: ${log.version}`);
+  }
+  if (log.engineVersion !== ENGINE_VERSION) {
+    throw new Error(
+      `Engine version mismatch: expected ${ENGINE_VERSION}, received ${log.engineVersion}`
+    );
+  }
+  let run = createRun({ seed: log.seed });
+  for (const action of log.actions) {
+    run = applyAction(run, action);
+  }
+  return scoreRun(run);
+}
 export {
   ENEMIES,
+  ENGINE_VERSION,
   HAND_RANK_ORDER,
   HAND_SIZE,
   RANKS,
@@ -871,9 +926,11 @@ export {
   playRunHand,
   rankValue,
   relicPrice,
+  replayRun,
   retreatCombat,
   retreatRun,
   scoreHand,
+  scoreRun,
   skipReward,
   startCombat,
   startRoom,

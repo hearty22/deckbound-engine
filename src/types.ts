@@ -179,3 +179,30 @@ export interface CreateRunOptions {
   relics?: readonly Relic[];
   rooms?: readonly Room[];
 }
+
+export type RunAction =
+  | { type: "enter" }
+  | { type: "play"; cardIds: string[] }
+  | { type: "discard"; cardIds: string[] }
+  | { type: "retreat" }
+  | { type: "buy"; itemId: string }
+  | { type: "rest" }
+  | { type: "claim"; rewardId: string }
+  | { type: "skip" }
+  | { type: "advance" };
+
+export interface RunLog {
+  version: 1;
+  seed: string;
+  engineVersion: string;
+  actions: RunAction[];
+}
+
+export interface RunScore {
+  score: number;
+  status: RunStatus;
+  totalChipsEarned: number;
+  deckSize: number;
+  roomsCleared: number;
+  relics: number;
+}

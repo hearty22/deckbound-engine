@@ -168,6 +168,43 @@ interface CreateRunOptions {
     relics?: readonly Relic[];
     rooms?: readonly Room[];
 }
+type RunAction = {
+    type: "enter";
+} | {
+    type: "play";
+    cardIds: string[];
+} | {
+    type: "discard";
+    cardIds: string[];
+} | {
+    type: "retreat";
+} | {
+    type: "buy";
+    itemId: string;
+} | {
+    type: "rest";
+} | {
+    type: "claim";
+    rewardId: string;
+} | {
+    type: "skip";
+} | {
+    type: "advance";
+};
+interface RunLog {
+    version: 1;
+    seed: string;
+    engineVersion: string;
+    actions: RunAction[];
+}
+interface RunScore {
+    score: number;
+    status: RunStatus;
+    totalChipsEarned: number;
+    deckSize: number;
+    roomsCleared: number;
+    relics: number;
+}
 
 /** Creates a fresh 52-card deck in a stable order. */
 declare function createStandardDeck(): Card[];
@@ -204,6 +241,13 @@ declare function handRankValue(rank: HandRank): number;
  * Scoring cards are the cards that contribute chips.
  */
 declare function evaluateHand(cards: readonly Card[]): HandResult;
+
+declare function scoreRun(run: RunState): RunScore;
+/**
+ * Replays a complete run log with the same deterministic engine.
+ * The API uses this to validate submitted scores.
+ */
+declare function replayRun(log: RunLog): RunScore;
 
 interface Rng {
     /** Float in the interval [0, 1). */
@@ -254,5 +298,7 @@ declare function claimReward(run: RunState, rewardId: string): RunState;
 declare function skipReward(run: RunState): RunState;
 declare function useRest(run: RunState): RunState;
 
-export { ENEMIES, HAND_RANK_ORDER, HAND_SIZE, RANKS, RELIC_POOL, SUITS, SUIT_SYMBOLS, advanceRoom, buyShopItem, cardChips, claimReward, createActOneRooms, createRng, createRun, createStandardDeck, createStarterDeck, discardCards, discardRunCards, evaluateHand, generateRewards, generateShop, getCurrentRoom, getEnemy, getRemainingDeck, getRunSummary, handRankValue, hashSeed, isCombatOver, playHand, playRunHand, rankValue, relicPrice, retreatCombat, retreatRun, scoreHand, skipReward, startCombat, startRoom, useRest };
-export type { Card, CombatEvent, CombatState, CombatStatus, CreateRunOptions, Enemy, HandRank, HandResult, Rank, Relic, Reward, Rng, Room, RoomType, RunEvent, RunState, RunStatus, RunSummary, ScoreOptions, ScoreResult, ShopItem, ShopItemKind, StartCombatOptions, Suit };
+declare const ENGINE_VERSION = "0.4.0";
+
+export { ENEMIES, ENGINE_VERSION, HAND_RANK_ORDER, HAND_SIZE, RANKS, RELIC_POOL, SUITS, SUIT_SYMBOLS, advanceRoom, buyShopItem, cardChips, claimReward, createActOneRooms, createRng, createRun, createStandardDeck, createStarterDeck, discardCards, discardRunCards, evaluateHand, generateRewards, generateShop, getCurrentRoom, getEnemy, getRemainingDeck, getRunSummary, handRankValue, hashSeed, isCombatOver, playHand, playRunHand, rankValue, relicPrice, replayRun, retreatCombat, retreatRun, scoreHand, scoreRun, skipReward, startCombat, startRoom, useRest };
+export type { Card, CombatEvent, CombatState, CombatStatus, CreateRunOptions, Enemy, HandRank, HandResult, Rank, Relic, Reward, Rng, Room, RoomType, RunAction, RunEvent, RunLog, RunScore, RunState, RunStatus, RunSummary, ScoreOptions, ScoreResult, ShopItem, ShopItemKind, StartCombatOptions, Suit };
