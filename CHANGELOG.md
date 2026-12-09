@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Added shops with cards, relics and healing.
+- Added post-combat reward choices and the option to skip them.
+- Added rest rooms with a one-time heal.
+- Added current chips and total chips earned.
+- Added relic pool and relic pricing.
+- Tuned the act one enemy HP and attack values.
+- Added 8 tests for shops, rewards and rest. The engine now has 69 tests.
+
 ## 0.2.0
 
 - Added the 20-card starter deck (`createStarterDeck`).

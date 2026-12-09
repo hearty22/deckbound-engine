@@ -124,9 +124,33 @@ export interface Room {
 
 export type RunStatus = "active" | "won" | "lost";
 
+export type ShopItemKind = "card" | "relic" | "heal";
+
+export interface ShopItem {
+  id: string;
+  kind: ShopItemKind;
+  name: string;
+  description: string;
+  price: number;
+  sold: boolean;
+  card?: Card;
+  relic?: Relic;
+  healAmount?: number;
+}
+
+export interface Reward {
+  id: string;
+  card: Card;
+}
+
 export type RunEvent =
   | { type: "run-started"; seed: string }
   | { type: "room-entered"; roomId: string; roomName: string }
+  | { type: "shop-entered"; itemIds: string[] }
+  | { type: "item-bought"; itemId: string; price: number }
+  | { type: "reward-claimed"; cardId: string }
+  | { type: "reward-skipped" }
+  | { type: "rest-used"; healed: number }
   | { type: "combat-won"; enemyId: string; rewardChips: number }
   | { type: "combat-retreated"; enemyId: string }
   | { type: "run-won" }
@@ -137,9 +161,14 @@ export interface RunState {
   deck: Card[];
   relics: Relic[];
   chips: number;
+  totalChipsEarned: number;
   roomIndex: number;
   rooms: Room[];
+  roomEntered: boolean;
   currentCombat: CombatState | null;
+  shop: ShopItem[] | null;
+  pendingReward: Reward[] | null;
+  restUsed: boolean;
   status: RunStatus;
   events: RunEvent[];
 }

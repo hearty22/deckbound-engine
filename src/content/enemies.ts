@@ -4,7 +4,7 @@ export const ENEMIES: Record<string, Enemy> = {
   intern: {
     id: "intern",
     name: "The Intern",
-    maxHp: 45,
+    maxHp: 40,
     attack: 1,
     weakSuit: "hearts",
     rewardChips: 10,
@@ -12,7 +12,7 @@ export const ENEMIES: Record<string, Enemy> = {
   legacy: {
     id: "legacy",
     name: "Legacy Monolith",
-    maxHp: 60,
+    maxHp: 55,
     attack: 2,
     weakSuit: "diamonds",
     rewardChips: 12,
@@ -20,7 +20,7 @@ export const ENEMIES: Record<string, Enemy> = {
   spike: {
     id: "spike",
     name: "Traffic Spike",
-    maxHp: 75,
+    maxHp: 70,
     attack: 2,
     weakSuit: "clubs",
     rewardChips: 14,
@@ -28,15 +28,15 @@ export const ENEMIES: Record<string, Enemy> = {
   auditor: {
     id: "auditor",
     name: "The Auditor",
-    maxHp: 90,
-    attack: 3,
+    maxHp: 85,
+    attack: 2,
     weakSuit: "spades",
     rewardChips: 18,
   },
   blackout: {
     id: "blackout",
     name: "Blackout",
-    maxHp: 110,
+    maxHp: 100,
     attack: 3,
     weakSuit: "hearts",
     rewardChips: 20,
@@ -44,8 +44,8 @@ export const ENEMIES: Record<string, Enemy> = {
   "the-house": {
     id: "the-house",
     name: "The House",
-    maxHp: 180,
-    attack: 4,
+    maxHp: 150,
+    attack: 3,
     weakSuit: "spades",
     rewardChips: 50,
   },

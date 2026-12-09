@@ -77,13 +77,13 @@ console.log(score.damage);
 ### Run
 
 - `createRun({ seed, deck, relics, rooms })` starts a run with the 20-card starter deck and act one rooms.
-- `startRoom(run)` starts combat for combat, elite and boss rooms.
+- `startRoom(run)` starts combat for combat, elite and boss rooms, generates a shop for shop rooms and marks rest rooms as entered.
 - `playRunHand`, `discardRunCards` and `retreatRun` update the active combat.
-- `advanceRoom(run)` moves through shops and rest rooms.
-- `getRunSummary(run)` returns status, chips, deck size, relics and current room.
+- `advanceRoom(run)` moves to the next room after a shop or rest.
+- `getRunSummary(run)` returns status, chips, total chips earned, deck size, relics and current room.
 
 ```ts
-import { createRun, playHand, startRoom } from "@hearty22/deckbound-engine";
+import { claimReward, createRun, playHand, startRoom } from "@hearty22/deckbound-engine";
 
 const run = createRun({ seed: "run-42" });
 const started = startRoom(run);
@@ -92,7 +92,28 @@ const afterHand = playHand(
   combat,
   combat.hand.map((card) => card.id),
 );
+const afterReward = afterHand.pendingReward
+  ? claimReward(afterHand, afterHand.pendingReward[0]!.id)
+  : afterHand;
 ```
+
+### Shop
+
+- `generateShop(run)` returns two cards, one relic and one heal.
+- `buyShopItem(run, itemId)` deducts chips, adds the card or relic, or heals three cards.
+- Shops are deterministic from the run seed and room index.
+
+### Rewards
+
+- Winning a non-boss combat adds chips and sets `pendingReward` to three cards.
+- `claimReward(run, rewardId)` adds a card to the deck and advances.
+- `skipReward(run)` advances without adding a card.
+- Boss wins complete the run without a card reward.
+
+### Rest
+
+- `useRest(run)` adds three cards to the deck once per rest room.
+- `restUsed` tracks whether the current rest room was used.
 
 ### RNG
 

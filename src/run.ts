@@ -2,17 +2,9 @@ import { createStarterDeck } from "./cards.js";
 import { discardCards, getRemainingDeck, playHand, retreatCombat, startCombat } from "./combat.js";
 import { ENEMIES } from "./content/enemies.js";
 import { createActOneRooms } from "./content/rooms.js";
+import { advanceAfterRoom, cloneRun } from "./run-utils.js";
+import { generateRewards, generateShop } from "./shop.js";
 import type { CreateRunOptions, Enemy, Room, RunState } from "./types.js";
-
-function cloneRun(run: RunState): RunState {
-  return {
-    ...run,
-    deck: [...run.deck],
-    relics: [...run.relics],
-    rooms: [...run.rooms],
-    events: [...run.events],
-  };
-}
 
 export function createRun(options: CreateRunOptions): RunState {
   const rooms = options.rooms ? [...options.rooms] : createActOneRooms();
@@ -25,9 +17,14 @@ export function createRun(options: CreateRunOptions): RunState {
     deck: [...(options.deck ?? createStarterDeck())],
     relics: [...(options.relics ?? [])],
     chips: 0,
+    totalChipsEarned: 0,
     roomIndex: 0,
     rooms,
+    roomEntered: false,
     currentCombat: null,
+    shop: null,
+    pendingReward: null,
+    restUsed: false,
     status: "active",
     events: [{ type: "run-started", seed: options.seed }],
   };
@@ -51,26 +48,48 @@ export function startRoom(
   if (run.currentCombat) {
     throw new Error("A combat is already in progress");
   }
+  if (run.pendingReward) {
+    throw new Error("Claim or skip the pending reward first");
+  }
+  if (run.roomEntered) {
+    throw new Error("The current room was already entered");
+  }
 
   const room = getCurrentRoom(run);
   const next = cloneRun(run);
+  next.roomEntered = true;
+  next.shop = null;
+  next.pendingReward = null;
+  next.restUsed = false;
   next.events.push({ type: "room-entered", roomId: room.id, roomName: room.name });
 
-  if (room.type === "combat" || room.type === "elite" || room.type === "boss") {
-    if (!room.enemyId) {
-      throw new Error(`Room ${room.id} requires an enemy`);
-    }
-    const enemy = enemies[room.enemyId];
-    if (!enemy) {
-      throw new Error(`Unknown enemy: ${room.enemyId}`);
-    }
-    next.currentCombat = startCombat({
-      deck: next.deck,
-      enemy,
-      seed: `${next.seed}:room:${next.roomIndex}`,
-      relics: next.relics,
+  if (room.type === "shop") {
+    next.shop = generateShop(next);
+    next.events.push({
+      type: "shop-entered",
+      itemIds: next.shop.map((item) => item.id),
     });
+    return next;
   }
+
+  if (room.type === "rest") {
+    return next;
+  }
+
+  if (!room.enemyId) {
+    throw new Error(`Room ${room.id} requires an enemy`);
+  }
+  const enemy = enemies[room.enemyId];
+  if (!enemy) {
+    throw new Error(`Unknown enemy: ${room.enemyId}`);
+  }
+
+  next.currentCombat = startCombat({
+    deck: next.deck,
+    enemy,
+    seed: `${next.seed}:room:${next.roomIndex}`,
+    relics: next.relics,
+  });
 
   return next;
 }
@@ -87,16 +106,18 @@ function resolveCombat(run: RunState, combat: RunState["currentCombat"]): RunSta
 
   if (combat.status === "won") {
     next.chips += combat.enemy.rewardChips;
+    next.totalChipsEarned += combat.enemy.rewardChips;
     next.events.push({
       type: "combat-won",
       enemyId: combat.enemy.id,
       rewardChips: combat.enemy.rewardChips,
     });
+
     if (room.type === "boss") {
       next.status = "won";
       next.events.push({ type: "run-won" });
     } else {
-      next.roomIndex += 1;
+      next.pendingReward = generateRewards(next);
     }
   } else if (combat.status === "retreated") {
     next.events.push({ type: "combat-retreated", enemyId: combat.enemy.id });
@@ -104,7 +125,7 @@ function resolveCombat(run: RunState, combat: RunState["currentCombat"]): RunSta
       next.status = "lost";
       next.events.push({ type: "run-lost" });
     } else {
-      next.roomIndex += 1;
+      return advanceAfterRoom(next);
     }
   } else if (combat.status === "lost") {
     next.status = "lost";
@@ -151,18 +172,17 @@ export function advanceRoom(run: RunState): RunState {
   if (run.currentCombat) {
     throw new Error("Finish the combat before advancing");
   }
-  if (run.roomIndex >= run.rooms.length - 1) {
-    throw new Error("No more rooms to advance");
+  if (run.pendingReward) {
+    throw new Error("Claim or skip the reward first");
   }
 
-  const next = cloneRun(run);
-  next.roomIndex += 1;
-  return next;
+  return advanceAfterRoom(run);
 }
 
 export interface RunSummary {
   status: RunState["status"];
   chips: number;
+  totalChipsEarned: number;
   deckSize: number;
   relics: number;
   roomIndex: number;
@@ -173,6 +193,7 @@ export function getRunSummary(run: RunState): RunSummary {
   return {
     status: run.status,
     chips: run.chips,
+    totalChipsEarned: run.totalChipsEarned,
     deckSize: run.deck.length,
     relics: run.relics.length,
     roomIndex: run.roomIndex,

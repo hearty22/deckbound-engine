@@ -9,6 +9,7 @@ import {
   retreatRun,
   startRoom,
 } from "../src/run.js";
+import { claimReward, skipReward } from "../src/shop.js";
 import type { Enemy, Room } from "../src/types.js";
 
 const weak: Enemy = {
@@ -95,16 +96,35 @@ describe("startRoom", () => {
 });
 
 describe("combat resolution", () => {
-  it("rewards chips and advances after a win", () => {
+  it("rewards chips and opens a reward choice", () => {
     const run = createRun({ seed: "run-1", rooms: testRooms(), deck: createStarterDeck() });
     const inCombat = startRoom(run, { weak });
     const next = playRunHand(inCombat, handIds(inCombat));
 
     expect(next.currentCombat).toBeNull();
-    expect(next.roomIndex).toBe(1);
+    expect(next.roomIndex).toBe(0);
     expect(next.chips).toBe(10);
+    expect(next.totalChipsEarned).toBe(10);
+    expect(next.pendingReward).toHaveLength(3);
     expect(next.status).toBe("active");
     expect(next.events.some((event) => event.type === "combat-won")).toBe(true);
+
+    const reward = next.pendingReward![0]!;
+    const afterReward = claimReward(next, reward.id);
+    expect(afterReward.pendingReward).toBeNull();
+    expect(afterReward.roomIndex).toBe(1);
+    expect(afterReward.deck).toHaveLength(next.deck.length + 1);
+  });
+
+  it("skips a reward and advances without adding a card", () => {
+    const run = createRun({ seed: "run-1", rooms: testRooms(), deck: createStarterDeck() });
+    const inCombat = startRoom(run, { weak });
+    const afterWin = playRunHand(inCombat, handIds(inCombat));
+    const next = skipReward(afterWin);
+
+    expect(next.pendingReward).toBeNull();
+    expect(next.roomIndex).toBe(1);
+    expect(next.deck).toHaveLength(afterWin.deck.length);
   });
 
   it("wins the run after the boss", () => {
@@ -118,6 +138,8 @@ describe("combat resolution", () => {
 
     expect(next.status).toBe("won");
     expect(next.chips).toBe(10);
+    expect(next.totalChipsEarned).toBe(10);
+    expect(next.pendingReward).toBeNull();
     expect(next.events.some((event) => event.type === "run-won")).toBe(true);
   });
 
@@ -157,11 +179,12 @@ describe("combat resolution", () => {
 });
 
 describe("advanceRoom", () => {
-  it("advances through a shop", () => {
+  it("advances through a shop after claiming the reward", () => {
     const run = createRun({ seed: "run-1", rooms: testRooms(), deck: createStarterDeck() });
     const inCombat = startRoom(run, { weak });
     const afterFirst = playRunHand(inCombat, handIds(inCombat));
-    const afterShop = advanceRoom(afterFirst);
+    const afterReward = claimReward(afterFirst, afterFirst.pendingReward![0]!.id);
+    const afterShop = advanceRoom(afterReward);
 
     expect(afterShop.roomIndex).toBe(2);
     expect(afterShop.rooms[afterShop.roomIndex]?.type).toBe("boss");

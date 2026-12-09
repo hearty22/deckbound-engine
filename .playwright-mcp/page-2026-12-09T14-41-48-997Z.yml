@@ -1,0 +1,80 @@
+- main [ref=f6e3]:
+    - generic [ref=f6e4]:
+        - generic [ref=f6e5]:
+            - generic [ref=f6e6]:
+                - paragraph [ref=f6e7]: POKER ROGUELITE
+                - heading "DECKBOUND" [level=1] [ref=f6e8]
+            - generic [ref=f6e9]:
+                - generic [ref=f6e10]: seed run-w6vpj4r9
+                - generic [ref=f6e11]: 0 fichas
+                - generic [ref=f6e12]: 20 cartas
+                - button "Nueva run" [ref=f6e13]
+        - region "Mapa del acto" [ref=f6e14]:
+            - list [ref=f6e15]:
+                - listitem [ref=f6e16]:
+                    - generic [ref=f6e17]:
+                        - generic [ref=f6e18]: ♠
+                        - generic [ref=f6e19]: Combate
+                        - generic [ref=f6e20]: Lobby
+                - listitem [ref=f6e22]:
+                    - generic [ref=f6e23]:
+                        - generic [ref=f6e24]: ♠
+                        - generic [ref=f6e25]: Combate
+                        - generic [ref=f6e26]: Open Office
+                - listitem [ref=f6e28]:
+                    - generic [ref=f6e29]:
+                        - generic [ref=f6e30]: $
+                        - generic [ref=f6e31]: Tienda
+                        - generic [ref=f6e32]: Supply Closet
+                - listitem [ref=f6e34]:
+                    - generic [ref=f6e35]:
+                        - generic [ref=f6e36]: ♠
+                        - generic [ref=f6e37]: Combate
+                        - generic [ref=f6e38]: Server Room
+                - listitem [ref=f6e40]:
+                    - generic [ref=f6e41]:
+                        - generic [ref=f6e42]: ♥
+                        - generic [ref=f6e43]: Descanso
+                        - generic [ref=f6e44]: Break Room
+                - listitem [ref=f6e46]:
+                    - generic [ref=f6e47]:
+                        - generic [ref=f6e48]: ♦
+                        - generic [ref=f6e49]: Élite
+                        - generic [ref=f6e50]: Audit Floor
+                - listitem [ref=f6e52]:
+                    - generic [ref=f6e53]:
+                        - generic [ref=f6e54]: $
+                        - generic [ref=f6e55]: Tienda
+                        - generic [ref=f6e56]: Vault
+                - listitem [ref=f6e58]:
+                    - generic [ref=f6e59]:
+                        - generic [ref=f6e60]: ♛
+                        - generic [ref=f6e61]: Jefe
+                        - generic [ref=f6e62]: The House
+        - generic [ref=f6e149]:
+            - generic [ref=f6e150]:
+                - generic [ref=f6e151]:
+                    - paragraph [ref=f6e152]: COMBATE
+                    - heading "Open Office" [level=2] [ref=f6e153]
+                    - paragraph [ref=f6e154]:
+                        - text: Te espera Legacy Monolith. Tiene 60 HP y ataca quitando 2 cartas. Su debilidad es
+                        - generic [ref=f6e155]: diamantes ♦
+                        - text: .
+                - generic [ref=f6e156]: ♠
+            - button "Entrar a la sala" [ref=f6e157]
+        - generic [ref=f6e72]:
+            - paragraph [ref=f6e73]: Motor determinístico · Deckbound v0.2.0
+            - generic [ref=f6e74]:
+                - link "Motor ↗" [ref=f6e75] [cursor=pointer]:
+                    - /url: https://github.com/hearty22/deckbound-engine
+                - link "Docs ↗" [ref=f6e76] [cursor=pointer]:
+                    - /url: https://github.com/hearty22/deckbound-docs
+    - dialog "Te retiraste" [ref=f6e158]:
+        - generic [ref=f6e159]:
+            - paragraph [ref=f6e160]: RESULTADO
+            - heading "Te retiraste" [level=2] [ref=f6e161]
+            - paragraph [ref=f6e162]: Avanzás sin recompensa, pero con vida.
+            - generic [ref=f6e163]:
+                - paragraph [ref=f6e164]: The Intern
+                - paragraph [ref=f6e165]: Sin recompensa
+            - button "Continuar" [ref=f6e166]

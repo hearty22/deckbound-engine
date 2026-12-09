@@ -96,6 +96,22 @@ interface Room {
     enemyId?: string;
 }
 type RunStatus = "active" | "won" | "lost";
+type ShopItemKind = "card" | "relic" | "heal";
+interface ShopItem {
+    id: string;
+    kind: ShopItemKind;
+    name: string;
+    description: string;
+    price: number;
+    sold: boolean;
+    card?: Card;
+    relic?: Relic;
+    healAmount?: number;
+}
+interface Reward {
+    id: string;
+    card: Card;
+}
 type RunEvent = {
     type: "run-started";
     seed: string;
@@ -103,6 +119,21 @@ type RunEvent = {
     type: "room-entered";
     roomId: string;
     roomName: string;
+} | {
+    type: "shop-entered";
+    itemIds: string[];
+} | {
+    type: "item-bought";
+    itemId: string;
+    price: number;
+} | {
+    type: "reward-claimed";
+    cardId: string;
+} | {
+    type: "reward-skipped";
+} | {
+    type: "rest-used";
+    healed: number;
 } | {
     type: "combat-won";
     enemyId: string;
@@ -120,9 +151,14 @@ interface RunState {
     deck: Card[];
     relics: Relic[];
     chips: number;
+    totalChipsEarned: number;
     roomIndex: number;
     rooms: Room[];
+    roomEntered: boolean;
     currentCombat: CombatState | null;
+    shop: ShopItem[] | null;
+    pendingReward: Reward[] | null;
+    restUsed: boolean;
     status: RunStatus;
     events: RunEvent[];
 }
@@ -153,6 +189,9 @@ declare function isCombatOver(state: CombatState): boolean;
 
 declare const ENEMIES: Record<string, Enemy>;
 declare function getEnemy(id: string): Enemy;
+
+declare const RELIC_POOL: readonly Relic[];
+declare function relicPrice(relic: Relic): number;
 
 /** First act: a linear path with two shops and a rest room. */
 declare function createActOneRooms(): Room[];
@@ -194,6 +233,7 @@ declare function advanceRoom(run: RunState): RunState;
 interface RunSummary {
     status: RunState["status"];
     chips: number;
+    totalChipsEarned: number;
     deckSize: number;
     relics: number;
     roomIndex: number;
@@ -207,5 +247,12 @@ declare function getRunSummary(run: RunState): RunSummary;
  */
 declare function scoreHand(hand: HandResult, options?: ScoreOptions): ScoreResult;
 
-export { ENEMIES, HAND_RANK_ORDER, HAND_SIZE, RANKS, SUITS, SUIT_SYMBOLS, advanceRoom, cardChips, createActOneRooms, createRng, createRun, createStandardDeck, createStarterDeck, discardCards, discardRunCards, evaluateHand, getCurrentRoom, getEnemy, getRemainingDeck, getRunSummary, handRankValue, hashSeed, isCombatOver, playHand, playRunHand, rankValue, retreatCombat, retreatRun, scoreHand, startCombat, startRoom };
-export type { Card, CombatEvent, CombatState, CombatStatus, CreateRunOptions, Enemy, HandRank, HandResult, Rank, Relic, Rng, Room, RoomType, RunEvent, RunState, RunStatus, RunSummary, ScoreOptions, ScoreResult, StartCombatOptions, Suit };
+declare function generateShop(run: RunState): ShopItem[];
+declare function generateRewards(run: RunState): Reward[];
+declare function buyShopItem(run: RunState, itemId: string): RunState;
+declare function claimReward(run: RunState, rewardId: string): RunState;
+declare function skipReward(run: RunState): RunState;
+declare function useRest(run: RunState): RunState;
+
+export { ENEMIES, HAND_RANK_ORDER, HAND_SIZE, RANKS, RELIC_POOL, SUITS, SUIT_SYMBOLS, advanceRoom, buyShopItem, cardChips, claimReward, createActOneRooms, createRng, createRun, createStandardDeck, createStarterDeck, discardCards, discardRunCards, evaluateHand, generateRewards, generateShop, getCurrentRoom, getEnemy, getRemainingDeck, getRunSummary, handRankValue, hashSeed, isCombatOver, playHand, playRunHand, rankValue, relicPrice, retreatCombat, retreatRun, scoreHand, skipReward, startCombat, startRoom, useRest };
+export type { Card, CombatEvent, CombatState, CombatStatus, CreateRunOptions, Enemy, HandRank, HandResult, Rank, Relic, Reward, Rng, Room, RoomType, RunEvent, RunState, RunStatus, RunSummary, ScoreOptions, ScoreResult, ShopItem, ShopItemKind, StartCombatOptions, Suit };

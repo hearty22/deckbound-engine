@@ -1,0 +1,75 @@
+- generic [active] [ref=f21e1]:
+    - main [ref=f21e3]:
+        - generic [ref=f21e4]:
+            - generic [ref=f21e5]:
+                - generic [ref=f21e6]:
+                    - paragraph [ref=f21e7]: POKER ROGUELITE
+                    - heading "DECKBOUND" [level=1] [ref=f21e8]
+                - generic [ref=f21e9]:
+                    - generic [ref=f21e10]: seed run-9fs6ooyr
+                    - generic [ref=f21e11]: 0 fichas
+                    - generic [ref=f21e12]: 20 cartas
+                    - button "Nueva run" [ref=f21e13]
+            - region "Mapa del acto" [ref=f21e14]:
+                - list [ref=f21e15]:
+                    - listitem [ref=f21e16]:
+                        - generic [ref=f21e17]:
+                            - generic [ref=f21e18]: ♠
+                            - generic [ref=f21e19]: Combate
+                            - generic [ref=f21e20]: Lobby
+                    - listitem [ref=f21e22]:
+                        - generic [ref=f21e23]:
+                            - generic [ref=f21e24]: ♠
+                            - generic [ref=f21e25]: Combate
+                            - generic [ref=f21e26]: Open Office
+                    - listitem [ref=f21e28]:
+                        - generic [ref=f21e29]:
+                            - generic [ref=f21e30]: $
+                            - generic [ref=f21e31]: Tienda
+                            - generic [ref=f21e32]: Supply Closet
+                    - listitem [ref=f21e34]:
+                        - generic [ref=f21e35]:
+                            - generic [ref=f21e36]: ♠
+                            - generic [ref=f21e37]: Combate
+                            - generic [ref=f21e38]: Server Room
+                    - listitem [ref=f21e40]:
+                        - generic [ref=f21e41]:
+                            - generic [ref=f21e42]: ♥
+                            - generic [ref=f21e43]: Descanso
+                            - generic [ref=f21e44]: Break Room
+                    - listitem [ref=f21e46]:
+                        - generic [ref=f21e47]:
+                            - generic [ref=f21e48]: ♦
+                            - generic [ref=f21e49]: Élite
+                            - generic [ref=f21e50]: Audit Floor
+                    - listitem [ref=f21e52]:
+                        - generic [ref=f21e53]:
+                            - generic [ref=f21e54]: $
+                            - generic [ref=f21e55]: Tienda
+                            - generic [ref=f21e56]: Vault
+                    - listitem [ref=f21e58]:
+                        - generic [ref=f21e59]:
+                            - generic [ref=f21e60]: ♛
+                            - generic [ref=f21e61]: Jefe
+                            - generic [ref=f21e62]: The House
+            - generic [ref=f21e63]:
+                - generic [ref=f21e64]:
+                    - generic [ref=f21e65]:
+                        - paragraph [ref=f21e66]: COMBATE
+                        - heading "Lobby" [level=2] [ref=f21e67]
+                        - paragraph [ref=f21e68]:
+                            - text: Te espera The Intern. Tiene 45 HP y ataca quitando 1 carta. Su debilidad es
+                            - generic [ref=f21e69]: corazones ♥
+                            - text: .
+                    - generic [ref=f21e70]: ♠
+                - button "Entrar a la sala" [ref=f21e71]
+            - generic [ref=f21e72]:
+                - paragraph [ref=f21e73]: Motor determinístico · Deckbound v0.2.0
+                - generic [ref=f21e74]:
+                    - link "Motor ↗" [ref=f21e75] [cursor=pointer]:
+                        - /url: https://github.com/hearty22/deckbound-engine
+                    - link "Docs ↗" [ref=f21e76] [cursor=pointer]:
+                        - /url: https://github.com/hearty22/deckbound-docs
+    - iframe [ref=f21e77]:
+        - button "Powered by Netlify — build your own site" [ref=f22e3] [cursor=pointer]:
+            - generic [ref=f22e9]: Powered by Netlify
