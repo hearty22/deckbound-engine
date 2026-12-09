@@ -1513,7 +1513,7 @@ function getRunSummary(run) {
 }
 
 // src/version.ts
-var ENGINE_VERSION = "0.5.1";
+var ENGINE_VERSION = "0.5.2";
 
 // src/replay.ts
 function applyAction(run, action) {
