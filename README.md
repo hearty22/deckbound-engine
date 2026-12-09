@@ -1,8 +1,16 @@
 # Deckbound Engine
 
+[![CI](https://github.com/hearty22/deckbound-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/hearty22/deckbound-engine/actions/workflows/ci.yml)
+
 Deterministic poker roguelite engine: cards, hand evaluation, scoring, and the shared rules for **Deckbound**.
 
 The engine is pure TypeScript. It has no DOM, no React, and no Node runtime dependencies, so the web client and the replay validator run exactly the same code.
+
+## Project
+
+- [Documentation](https://github.com/hearty22/deckbound-docs)
+- [Web client](https://github.com/hearty22/deckbound)
+- [API](https://github.com/hearty22/deckbound-api)
 
 ## Install
 
