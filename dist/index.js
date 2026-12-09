@@ -7,20 +7,9 @@ var SUIT_SYMBOLS = {
   clubs: "\u2663",
   spades: "\u2660"
 };
-var HAND_RANK_ORDER = [
-  "high-card",
-  "pair",
-  "two-pair",
-  "three-of-a-kind",
-  "straight",
-  "flush",
-  "full-house",
-  "four-of-a-kind",
-  "straight-flush"
-];
 
 // src/cards.ts
-var RANK_CHIPS = {
+var RANK_POINTS = {
   "2": 2,
   "3": 3,
   "4": 4,
@@ -57,109 +46,8 @@ function createStarterDeck() {
 function rankValue(rank) {
   return RANKS.indexOf(rank) + 2;
 }
-function cardChips(card) {
-  return RANK_CHIPS[card.rank] + (card.bonusChips ?? 0);
-}
-
-// src/poker.ts
-var BASE_CHIPS = {
-  "high-card": 5,
-  pair: 10,
-  "two-pair": 20,
-  "three-of-a-kind": 30,
-  straight: 30,
-  flush: 35,
-  "full-house": 40,
-  "four-of-a-kind": 60,
-  "straight-flush": 100
-};
-function handRankValue(rank) {
-  return HAND_RANK_ORDER.indexOf(rank);
-}
-function evaluateHand(cards) {
-  if (cards.length < 1 || cards.length > 5) {
-    throw new Error("evaluateHand requires between one and five cards");
-  }
-  if (new Set(cards.map((card) => card.id)).size !== cards.length) {
-    throw new Error("Cards must be unique");
-  }
-  const groupsByRank = /* @__PURE__ */ new Map();
-  for (const card of cards) {
-    const group = groupsByRank.get(card.rank) ?? [];
-    group.push(card);
-    groupsByRank.set(card.rank, group);
-  }
-  const groups = [...groupsByRank.values()].sort((left, right) => {
-    if (left.length !== right.length) {
-      return right.length - left.length;
-    }
-    return rankValue(right[0].rank) - rankValue(left[0].rank);
-  });
-  const counts = groups.map((group) => group.length);
-  let rank;
-  let scoringCards;
-  if (cards.length === 5) {
-    const firstSuit = cards[0].suit;
-    const isFlush = cards.every((card) => card.suit === firstSuit);
-    const values = cards.map((card) => rankValue(card.rank)).sort((left, right) => left - right);
-    const uniqueValues = [...new Set(values)];
-    const isWheel = uniqueValues.length === 5 && uniqueValues.join(",") === "2,3,4,5,14";
-    const isStraight = uniqueValues.length === 5 && (values[4] - values[0] === 4 || isWheel);
-    if (isStraight && isFlush) {
-      rank = "straight-flush";
-      scoringCards = [...cards];
-    } else if (counts[0] === 4) {
-      rank = "four-of-a-kind";
-      scoringCards = [...groups[0]];
-    } else if (counts[0] === 3 && counts[1] === 2) {
-      rank = "full-house";
-      scoringCards = [...cards];
-    } else if (isFlush) {
-      rank = "flush";
-      scoringCards = [...cards];
-    } else if (isStraight) {
-      rank = "straight";
-      scoringCards = [...cards];
-    } else if (counts[0] === 3) {
-      rank = "three-of-a-kind";
-      scoringCards = [...groups[0]];
-    } else if (counts[0] === 2 && counts[1] === 2) {
-      rank = "two-pair";
-      scoringCards = [...groups[0], ...groups[1]];
-    } else if (counts[0] === 2) {
-      rank = "pair";
-      scoringCards = [...groups[0]];
-    } else {
-      rank = "high-card";
-      const highest = [...cards].sort(
-        (left, right) => rankValue(right.rank) - rankValue(left.rank)
-      )[0];
-      scoringCards = [highest];
-    }
-  } else if (counts[0] === 4) {
-    rank = "four-of-a-kind";
-    scoringCards = [...groups[0]];
-  } else if (counts[0] === 3) {
-    rank = "three-of-a-kind";
-    scoringCards = [...groups[0]];
-  } else if (counts[0] === 2 && counts[1] === 2) {
-    rank = "two-pair";
-    scoringCards = [...groups[0], ...groups[1]];
-  } else if (counts[0] === 2) {
-    rank = "pair";
-    scoringCards = [...groups[0]];
-  } else {
-    rank = "high-card";
-    const highest = [...cards].sort(
-      (left, right) => rankValue(right.rank) - rankValue(left.rank)
-    )[0];
-    scoringCards = [highest];
-  }
-  return {
-    rank,
-    scoringCards,
-    baseChips: BASE_CHIPS[rank]
-  };
+function cardValue(card) {
+  return RANK_POINTS[card.rank] + (card.bonusChips ?? 0);
 }
 
 // src/rng.ts
@@ -206,82 +94,142 @@ function createRng(seed) {
   return { next, int, pick, shuffle };
 }
 
+// src/blackjack.ts
+var DEALER_STANDS_ON = 17;
+var BLACKJACK_TARGET = 21;
+function rankPoints(rank) {
+  return Math.min(10, rankValue(rank));
+}
+function handValue(cards) {
+  let total = 0;
+  let aces = 0;
+  for (const card of cards) {
+    if (card.rank === "A") {
+      aces += 1;
+      total += 1;
+    } else {
+      total += rankPoints(card.rank);
+    }
+  }
+  let soft = false;
+  if (aces > 0 && total + 10 <= BLACKJACK_TARGET) {
+    total += 10;
+    soft = true;
+  }
+  return { total, soft };
+}
+function isBust(cards) {
+  return handValue(cards).total > BLACKJACK_TARGET;
+}
+function isNaturalBlackjack(cards) {
+  return cards.length === 2 && handValue(cards).total === BLACKJACK_TARGET;
+}
+function dealerShouldHit(cards) {
+  return handValue(cards).total < DEALER_STANDS_ON;
+}
+function rollCriticalMultiplier(seed) {
+  const value = 1.5 + createRng(seed).next() * 1.5;
+  return Math.round(value * 10) / 10;
+}
+
 // src/scoring.ts
-function scoreHand(hand, options = {}) {
-  const cardChipsTotal = hand.scoringCards.reduce((total, card) => total + cardChips(card), 0);
+var WEAK_SUIT_BONUS = 2;
+function scoreBlackjackHand(cards, options = {}) {
+  const hand = handValue(cards);
+  const bet = Math.max(1, options.bet ?? 1);
+  const stake = Math.max(1, options.stake ?? 3);
+  const critMultiplier = Math.max(1, options.critMultiplier ?? 1);
   const relicChips = options.relics?.reduce((total, relic) => total + (relic.chips ?? 0), 0) ?? 0;
   const relicMult = options.relics?.reduce((total, relic) => total + (relic.mult ?? 0), 0) ?? 0;
-  const weakCards = options.weakSuit ? hand.scoringCards.filter((card) => card.suit === options.weakSuit).length : 0;
-  const chips = hand.baseChips + cardChipsTotal + relicChips;
-  const mult = 1 + weakCards + relicMult;
+  const weakCards = options.weakSuit ? cards.filter((card) => card.suit === options.weakSuit).length : 0;
+  const chips = hand.total + weakCards * WEAK_SUIT_BONUS + relicChips;
+  const mult = Math.round((bet + relicMult) * stake * critMultiplier * 10) / 10;
+  const damage = Math.round(chips * mult);
   return {
     chips,
     mult,
-    damage: chips * mult,
-    weakCards
+    damage,
+    weakCards,
+    critical: critMultiplier > 1,
+    critMultiplier
   };
 }
 
 // src/combat.ts
-var HAND_SIZE = 5;
 var MAX_ARMOR = 5;
+var DEFAULT_ROUNDS = 6;
+var DEFAULT_MULLIGANS = 2;
 function cloneCombat(state) {
   return {
     ...state,
     deck: [...state.deck],
     drawPile: [...state.drawPile],
     hand: [...state.hand],
+    dealerHand: [...state.dealerHand],
+    dealerShoe: [...state.dealerShoe],
     discardPile: [...state.discardPile],
+    dealerDiscard: [...state.dealerDiscard],
     relics: [...state.relics],
     modifiers: [...state.modifiers],
-    events: [...state.events]
+    events: [...state.events],
+    lastRound: state.lastRound ? { ...state.lastRound } : null
   };
 }
-function drawToHand(state) {
-  while (state.hand.length < HAND_SIZE) {
-    if (state.drawPile.length === 0) {
-      if (state.discardPile.length === 0) {
-        return;
-      }
-      const rng = createRng(`${state.seed}:reshuffle:${state.turn}:${state.events.length}`);
-      state.drawPile = rng.shuffle(state.discardPile);
-      state.discardPile = [];
-    }
-    const card = state.drawPile.pop();
-    if (!card) {
-      return;
-    }
-    state.hand.push(card);
+function assertActive(state) {
+  if (state.status !== "active") {
+    throw new Error(`Combat is already ${state.status}`);
   }
 }
-function removeCardsFromDeck(state, count) {
-  const lost = [];
-  for (let index = 0; index < count; index += 1) {
-    const card = state.drawPile.pop() ?? state.hand.pop() ?? state.discardPile.pop();
+function assertPlayerTurn(state) {
+  assertActive(state);
+  if (state.roundPhase !== "player") {
+    throw new Error("The round is already resolved");
+  }
+}
+function drawPlayerCard(state) {
+  if (state.drawPile.length === 0) {
+    if (state.discardPile.length === 0) {
+      return void 0;
+    }
+    const rng = createRng(`${state.seed}:reshuffle:${state.turn}:${state.events.length}`);
+    state.drawPile = rng.shuffle(state.discardPile);
+    state.discardPile = [];
+  }
+  return state.drawPile.pop();
+}
+function drawDealerCard(state) {
+  if (state.dealerShoe.length === 0) {
+    const rng = createRng(`${state.seed}:dealer:${state.turn}:${state.events.length}`);
+    state.dealerShoe = rng.shuffle(createStandardDeck());
+    state.dealerDiscard = [];
+  }
+  return state.dealerShoe.pop();
+}
+function foldTable(state) {
+  state.discardPile.push(...state.hand);
+  state.dealerDiscard.push(...state.dealerHand);
+  if (state.dealerHole) {
+    state.dealerDiscard.push(state.dealerHole);
+  }
+  state.hand = [];
+  state.dealerHand = [];
+  state.dealerHole = null;
+}
+function dealRound(state) {
+  state.bet = 1;
+  state.roundPhase = "player";
+  for (let index = 0; index < 2; index += 1) {
+    const card = drawPlayerCard(state);
     if (!card) {
       break;
     }
-    lost.push(card);
-    state.deck = state.deck.filter((item) => item.id !== card.id);
+    state.hand.push(card);
   }
-  return lost;
-}
-function selectCards(state, cardIds) {
-  if (cardIds.length < 1 || cardIds.length > HAND_SIZE) {
-    throw new Error("Select between one and five cards");
+  const upcard = drawDealerCard(state);
+  if (upcard) {
+    state.dealerHand.push(upcard);
   }
-  if (new Set(cardIds).size !== cardIds.length) {
-    throw new Error("Card ids must be unique");
-  }
-  const cards = [];
-  for (const id of cardIds) {
-    const card = state.hand.find((item) => item.id === id);
-    if (!card) {
-      throw new Error(`Card ${id} is not in hand`);
-    }
-    cards.push(card);
-  }
-  return cards;
+  state.dealerHole = drawDealerCard(state) ?? null;
 }
 function addModifier(state, id) {
   if (!state.modifiers.includes(id)) {
@@ -331,19 +279,176 @@ function enemyAttackCount(state) {
   }
   return attack;
 }
+function removeCardsFromDeck(state, count) {
+  const lost = [];
+  for (let index = 0; index < count; index += 1) {
+    const card = state.drawPile.pop() ?? state.discardPile.pop() ?? state.hand.pop();
+    if (!card) {
+      break;
+    }
+    lost.push(card);
+    state.deck = state.deck.filter((item) => item.id !== card.id);
+  }
+  return lost;
+}
+function applyEnemyAttack(state) {
+  const attack = enemyAttackCount(state);
+  const armorLost = Math.min(state.armor, attack);
+  state.armor -= armorLost;
+  const lost = removeCardsFromDeck(state, attack - armorLost);
+  state.events.push({
+    type: "enemy-attacked",
+    cardsLost: lost.map((card) => card.id),
+    armorLost
+  });
+}
+function endCombat(state, status) {
+  state.status = status;
+  state.events.push({ type: status === "lost" ? "combat-lost" : "combat-retreated" });
+}
+function resolveRound(state, playerBusted = false) {
+  const player = handValue(state.hand);
+  if (state.dealerHole) {
+    state.dealerHand.push(state.dealerHole);
+    const revealed = state.dealerHole;
+    state.dealerHole = null;
+    state.events.push({
+      type: "dealer-revealed",
+      cardId: revealed.id,
+      total: handValue(state.dealerHand).total
+    });
+  }
+  if (!playerBusted) {
+    while (dealerShouldHit(state.dealerHand)) {
+      const card = drawDealerCard(state);
+      if (!card) {
+        break;
+      }
+      state.dealerHand.push(card);
+      state.events.push({
+        type: "dealer-hit",
+        cardId: card.id,
+        total: handValue(state.dealerHand).total
+      });
+    }
+  }
+  const dealer = handValue(state.dealerHand);
+  if (dealer.total > BLACKJACK_TARGET) {
+    state.events.push({ type: "dealer-busted", total: dealer.total });
+  }
+  let outcome;
+  if (player.total > BLACKJACK_TARGET) {
+    outcome = "lost";
+  } else if (dealer.total > BLACKJACK_TARGET || player.total > dealer.total) {
+    outcome = "won";
+  } else if (player.total === dealer.total) {
+    outcome = "pushed";
+  } else {
+    outcome = "lost";
+  }
+  const natural = !playerBusted && isNaturalBlackjack(state.hand);
+  const critMultiplier = natural ? rollCriticalMultiplier(`${state.seed}:crit:${state.turn}`) : 1;
+  state.roundsLeft = Math.max(0, state.roundsLeft - 1);
+  state.roundPhase = "resolved";
+  const result = {
+    outcome,
+    playerTotal: player.total,
+    dealerTotal: dealer.total
+  };
+  if (outcome === "won") {
+    const score = scoreBlackjackHand(state.hand, {
+      weakSuit: state.enemy.weakSuit,
+      relics: state.relics,
+      bet: state.bet,
+      stake: state.stake,
+      critMultiplier
+    });
+    const absorbed = Math.min(state.enemyArmor, score.damage);
+    state.enemyArmor -= absorbed;
+    state.enemyHp = Math.max(0, state.enemyHp - (score.damage - absorbed));
+    result.score = score;
+    state.events.push({
+      type: "round-won",
+      score,
+      playerTotal: player.total,
+      dealerTotal: dealer.total,
+      critical: critMultiplier > 1
+    });
+    applyPhase(state);
+    if (state.enemyHp <= 0) {
+      state.status = "won";
+      state.events.push({ type: "combat-won" });
+      state.lastRound = result;
+      return;
+    }
+  } else if (outcome === "pushed") {
+    state.events.push({
+      type: "round-pushed",
+      playerTotal: player.total,
+      dealerTotal: dealer.total
+    });
+  } else {
+    state.events.push({
+      type: "round-lost",
+      playerTotal: player.total,
+      dealerTotal: dealer.total
+    });
+    if (state.modifiers.includes("regenerating") && state.enemyHp > 0) {
+      const healed = Math.max(1, Math.round(state.enemy.maxHp * 0.03));
+      state.enemyHp = Math.min(state.enemy.maxHp, state.enemyHp + healed);
+      state.events.push({ type: "enemy-healed", amount: healed });
+    }
+    applyEnemyAttack(state);
+  }
+  state.lastRound = result;
+  if (state.deck.length === 0) {
+    endCombat(state, "lost");
+    return;
+  }
+  if (state.roundsLeft <= 0) {
+    endCombat(state, "retreated");
+    return;
+  }
+  if (state.modifiers.includes("shuffler") && state.drawPile.length > 1) {
+    const rng = createRng(`${state.seed}:shuffle:${state.turn}:${state.events.length}`);
+    state.drawPile = rng.shuffle(state.drawPile);
+    state.events.push({ type: "deck-shuffled" });
+  }
+  state.roundPhase = "resolved";
+}
+function nextRound(state) {
+  assertActive(state);
+  if (state.roundPhase !== "resolved") {
+    throw new Error("The round is still in progress");
+  }
+  const next = cloneCombat(state);
+  next.turn += 1;
+  foldTable(next);
+  dealRound(next);
+  return next;
+}
 function startCombat(options) {
-  const { deck, enemy, seed, hands = 3, discards = 2, armor = 0, relics = [] } = options;
+  const {
+    deck,
+    enemy,
+    seed,
+    rounds = DEFAULT_ROUNDS,
+    mulligans = DEFAULT_MULLIGANS,
+    armor = 0,
+    relics = [],
+    stake = 3
+  } = options;
   if (deck.length === 0) {
     throw new Error("Combat requires at least one card");
   }
   if (enemy.maxHp <= 0) {
     throw new Error("Enemy maxHp must be positive");
   }
-  if (hands <= 0) {
-    throw new Error("hands must be positive");
+  if (rounds <= 0) {
+    throw new Error("rounds must be positive");
   }
-  if (discards < 0) {
-    throw new Error("discards cannot be negative");
+  if (mulligans < 0) {
+    throw new Error("mulligans cannot be negative");
   }
   const modifiers = [...enemy.modifiers ?? []];
   const state = {
@@ -353,116 +458,113 @@ function startCombat(options) {
     deck: [...deck],
     drawPile: createRng(`${seed}:shuffle`).shuffle(deck),
     hand: [],
+    dealerHand: [],
+    dealerHole: null,
+    dealerShoe: createRng(`${seed}:dealer`).shuffle(createStandardDeck()),
     discardPile: [],
+    dealerDiscard: [],
     relics: [...relics],
-    handsLeft: hands,
-    discardsLeft: discards,
+    roundsLeft: rounds,
+    mulligansLeft: mulligans,
+    bet: 1,
+    stake: Math.max(1, stake),
     armor: Math.max(0, Math.min(MAX_ARMOR, armor)),
     enemyArmor: modifiers.includes("armored") ? Math.max(10, Math.round(enemy.maxHp * 0.05)) : 0,
     phase: 1,
     modifiers,
     status: "active",
     turn: 1,
+    roundPhase: "player",
+    lastRound: null,
     events: []
   };
-  drawToHand(state);
+  dealRound(state);
   state.events.push({
     type: "combat-started",
     enemyId: enemy.id,
-    hand: state.hand.map((card) => card.id)
+    hand: state.hand.map((card) => card.id),
+    dealerUpcard: state.dealerHand[0]?.id ?? ""
   });
   return state;
 }
-function playHand(state, cardIds) {
-  if (state.status !== "active") {
-    throw new Error(`Combat is already ${state.status}`);
-  }
-  if (state.handsLeft <= 0) {
-    throw new Error("No hands left");
+function hit(state) {
+  assertPlayerTurn(state);
+  if (handValue(state.hand).total > BLACKJACK_TARGET) {
+    throw new Error("The hand is already busted");
   }
   const next = cloneCombat(state);
-  const cards = selectCards(next, cardIds);
-  const hand = evaluateHand(cards);
-  const score = scoreHand(hand, {
-    weakSuit: next.enemy.weakSuit,
-    relics: next.relics
-  });
-  const played = new Set(cardIds);
-  next.hand = next.hand.filter((card) => !played.has(card.id));
-  next.discardPile.push(...cards);
-  const armorAbsorbed = Math.min(next.enemyArmor, score.damage);
-  next.enemyArmor -= armorAbsorbed;
-  next.enemyHp = Math.max(0, next.enemyHp - (score.damage - armorAbsorbed));
-  next.handsLeft -= 1;
-  next.turn += 1;
+  const card = drawPlayerCard(next);
+  if (!card) {
+    throw new Error("The shoe is empty");
+  }
+  next.hand.push(card);
+  const value = handValue(next.hand);
   next.events.push({
-    type: "hand-played",
-    handRank: hand.rank,
-    score,
-    cardIds: [...cardIds]
+    type: "card-hit",
+    cardId: card.id,
+    total: value.total,
+    soft: value.soft
   });
-  if (next.enemyHp <= 0) {
-    next.status = "won";
-    next.events.push({ type: "combat-won" });
-    return next;
+  if (value.total > BLACKJACK_TARGET) {
+    next.events.push({ type: "player-busted", total: value.total });
+    resolveRound(next, true);
   }
-  applyPhase(next);
-  const attack = enemyAttackCount(next);
-  const armorLost = Math.min(next.armor, attack);
-  next.armor -= armorLost;
-  const lost = removeCardsFromDeck(next, attack - armorLost);
-  next.events.push({
-    type: "enemy-attacked",
-    cardsLost: lost.map((card) => card.id),
-    armorLost
-  });
-  if (next.modifiers.includes("regenerating") && next.enemyHp > 0) {
-    const healed = Math.max(1, Math.round(next.enemy.maxHp * 0.03));
-    next.enemyHp = Math.min(next.enemy.maxHp, next.enemyHp + healed);
-    next.events.push({ type: "enemy-healed", amount: healed });
-  }
-  if (next.modifiers.includes("shuffler") && next.drawPile.length > 1) {
-    const rng = createRng(`${next.seed}:shuffle:${next.turn}:${next.events.length}`);
-    next.drawPile = rng.shuffle(next.drawPile);
-    next.events.push({ type: "deck-shuffled" });
-  }
-  if (next.deck.length === 0) {
-    next.status = "lost";
-    next.events.push({ type: "combat-lost" });
-    return next;
-  }
-  if (next.handsLeft <= 0) {
-    next.status = "retreated";
-    next.events.push({ type: "combat-retreated" });
-    return next;
-  }
-  drawToHand(next);
   return next;
 }
-function discardCards(state, cardIds) {
-  if (state.status !== "active") {
-    throw new Error(`Combat is already ${state.status}`);
-  }
-  if (state.discardsLeft <= 0) {
-    throw new Error("No discards left");
+function stand(state) {
+  assertPlayerTurn(state);
+  const next = cloneCombat(state);
+  next.events.push({ type: "player-stood", total: handValue(next.hand).total });
+  resolveRound(next);
+  return next;
+}
+function double(state) {
+  assertPlayerTurn(state);
+  if (state.hand.length !== 2) {
+    throw new Error("Double is only allowed on the first two cards");
   }
   const next = cloneCombat(state);
-  const cards = selectCards(next, cardIds);
-  const selected = new Set(cardIds);
-  next.hand = next.hand.filter((card) => !selected.has(card.id));
-  next.discardPile.push(...cards);
-  next.discardsLeft -= 1;
-  next.events.push({ type: "cards-discarded", cardIds: [...cardIds] });
-  drawToHand(next);
+  next.bet = Math.min(2, next.bet * 2);
+  const card = drawPlayerCard(next);
+  if (!card) {
+    throw new Error("The shoe is empty");
+  }
+  next.hand.push(card);
+  const value = handValue(next.hand);
+  next.events.push({ type: "player-doubled", cardId: card.id, total: value.total });
+  if (value.total > BLACKJACK_TARGET) {
+    next.events.push({ type: "player-busted", total: value.total });
+  }
+  resolveRound(next, value.total > BLACKJACK_TARGET);
+  return next;
+}
+function mulligan(state) {
+  assertPlayerTurn(state);
+  if (state.mulligansLeft <= 0) {
+    throw new Error("No mulligans left");
+  }
+  if (state.hand.length !== 2) {
+    throw new Error("Mulligan is only allowed on the first two cards");
+  }
+  const next = cloneCombat(state);
+  next.mulligansLeft -= 1;
+  const removed = next.hand.map((card) => card.id);
+  next.discardPile.push(...next.hand);
+  next.hand = [];
+  for (let index = 0; index < 2; index += 1) {
+    const card = drawPlayerCard(next);
+    if (!card) {
+      break;
+    }
+    next.hand.push(card);
+  }
+  next.events.push({ type: "cards-mulliganed", cardIds: removed });
   return next;
 }
 function retreatCombat(state) {
-  if (state.status !== "active") {
-    throw new Error(`Combat is already ${state.status}`);
-  }
+  assertActive(state);
   const next = cloneCombat(state);
-  next.status = "retreated";
-  next.events.push({ type: "combat-retreated" });
+  endCombat(next, "retreated");
   return next;
 }
 function getRemainingDeck(state) {
@@ -1585,7 +1687,8 @@ function startRoom(run, enemies = ENEMIES) {
     enemy,
     seed: `${next.seed}:room:${room.id}`,
     armor: next.armor,
-    relics: next.relics
+    relics: next.relics,
+    stake: 4 + next.act
   });
   return next;
 }
@@ -1654,21 +1757,28 @@ function resolveCombat(run, combat) {
   }
   return next;
 }
-function playRunHand(run, cardIds) {
+function applyCombatAction(run, action) {
   if (!run.currentCombat) {
     throw new Error("No combat in progress");
   }
   const next = cloneRun(run);
-  next.currentCombat = playHand(next.currentCombat, cardIds);
+  next.currentCombat = action(next.currentCombat);
   return next.currentCombat.status === "active" ? next : resolveCombat(next, next.currentCombat);
 }
-function discardRunCards(run, cardIds) {
-  if (!run.currentCombat) {
-    throw new Error("No combat in progress");
-  }
-  const next = cloneRun(run);
-  next.currentCombat = discardCards(next.currentCombat, cardIds);
-  return next;
+function hitRun(run) {
+  return applyCombatAction(run, hit);
+}
+function standRun(run) {
+  return applyCombatAction(run, stand);
+}
+function doubleRun(run) {
+  return applyCombatAction(run, double);
+}
+function mulliganRun(run) {
+  return applyCombatAction(run, mulligan);
+}
+function nextRoundRun(run) {
+  return applyCombatAction(run, nextRound);
 }
 function retreatRun(run) {
   if (!run.currentCombat) {
@@ -1740,7 +1850,7 @@ function getRunSummary(run) {
 }
 
 // src/version.ts
-var ENGINE_VERSION = "0.6.0";
+var ENGINE_VERSION = "0.7.0";
 
 // src/replay.ts
 function applyAction(run, action) {
@@ -1749,10 +1859,16 @@ function applyAction(run, action) {
       return startRoom(run);
     case "choose":
       return chooseRoom(run, action.roomId);
-    case "play":
-      return playRunHand(run, action.cardIds);
-    case "discard":
-      return discardRunCards(run, action.cardIds);
+    case "hit":
+      return hitRun(run);
+    case "stand":
+      return standRun(run);
+    case "double":
+      return doubleRun(run);
+    case "mulligan":
+      return mulliganRun(run);
+    case "deal":
+      return nextRoundRun(run);
     case "retreat":
       return retreatRun(run);
     case "buy":
@@ -1798,22 +1914,23 @@ function replayRun(log) {
   return scoreRun(run);
 }
 export {
+  BLACKJACK_TARGET,
   BOSS_ARCHETYPES,
   BOSS_MODIFIERS,
+  DEALER_STANDS_ON,
   ENEMIES,
   ENEMY_POOLS,
   ENGINE_VERSION,
   EVENTS,
   EVENT_IDS,
-  HAND_RANK_ORDER,
-  HAND_SIZE,
   RANKS,
   RELIC_POOL,
   SUITS,
   SUIT_SYMBOLS,
+  WEAK_SUIT_BONUS,
   advanceRoom,
   buyShopItem,
-  cardChips,
+  cardValue,
   chooseEventOption,
   chooseRoom,
   claimReward,
@@ -1824,10 +1941,10 @@ export {
   createRun,
   createStandardDeck,
   createStarterDeck,
-  discardCards,
-  discardRunCards,
+  dealerShouldHit,
+  double,
+  doubleRun,
   enemiesForRank,
-  evaluateHand,
   generateRewards,
   generateShop,
   getBossModifier,
@@ -1839,19 +1956,28 @@ export {
   getNextRooms,
   getRemainingDeck,
   getRunSummary,
-  handRankValue,
+  handValue,
   hashSeed,
+  hit,
+  hitRun,
+  isBust,
   isCombatOver,
-  playHand,
-  playRunHand,
+  isNaturalBlackjack,
+  mulligan,
+  mulliganRun,
+  nextRound,
+  nextRoundRun,
   rankValue,
   relicPrice,
   replayRun,
   retreatCombat,
   retreatRun,
-  scoreHand,
+  rollCriticalMultiplier,
+  scoreBlackjackHand,
   scoreRun,
   skipReward,
+  stand,
+  standRun,
   startCombat,
   startRoom,
   useRest

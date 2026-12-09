@@ -1,6 +1,7 @@
 import { RANKS, SUITS, type Card, type Rank } from "./types.js";
 
-const RANK_CHIPS: Record<Rank, number> = {
+/** Point value of a single card in blackjack. Aces count as eleven here. */
+const RANK_POINTS: Record<Rank, number> = {
   "2": 2,
   "3": 3,
   "4": 4,
@@ -40,12 +41,12 @@ export function createStarterDeck(): Card[] {
   );
 }
 
-/** Numeric value used for straights: 2 through 14, with ace high by default. */
+/** Numeric value used for ordering: 2 through 14, with ace high. */
 export function rankValue(rank: Rank): number {
   return RANKS.indexOf(rank) + 2;
 }
 
-/** Chips contributed by a single card, including modifiers. */
-export function cardChips(card: Card): number {
-  return RANK_CHIPS[card.rank] + (card.bonusChips ?? 0);
+/** Points contributed by a single card, including modifiers. */
+export function cardValue(card: Card): number {
+  return RANK_POINTS[card.rank] + (card.bonusChips ?? 0);
 }

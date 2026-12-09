@@ -3,9 +3,12 @@ import {
   advanceRoom,
   chooseRoom,
   createRun,
-  discardRunCards,
-  playRunHand,
+  doubleRun,
+  hitRun,
+  mulliganRun,
+  nextRoundRun,
   retreatRun,
+  standRun,
   startRoom,
 } from "./run.js";
 import { buyShopItem, claimReward, skipReward, useRest } from "./shop.js";
@@ -18,10 +21,16 @@ function applyAction(run: RunState, action: RunAction): RunState {
       return startRoom(run);
     case "choose":
       return chooseRoom(run, action.roomId);
-    case "play":
-      return playRunHand(run, action.cardIds);
-    case "discard":
-      return discardRunCards(run, action.cardIds);
+    case "hit":
+      return hitRun(run);
+    case "stand":
+      return standRun(run);
+    case "double":
+      return doubleRun(run);
+    case "mulligan":
+      return mulliganRun(run);
+    case "deal":
+      return nextRoundRun(run);
     case "retreat":
       return retreatRun(run);
     case "buy":

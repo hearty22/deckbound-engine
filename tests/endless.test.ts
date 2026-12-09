@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { createStandardDeck, createStarterDeck } from "../src/cards.js";
+import { createStarterDeck } from "../src/cards.js";
 import { createBoss } from "../src/content/bosses.js";
-import { createRun, playRunHand, startRoom } from "../src/run.js";
+import { createRun, standRun, startRoom } from "../src/run.js";
 import type { Enemy, Room } from "../src/types.js";
+
+import { stageLoss, stageWin } from "./helpers.js";
 
 const weak: Enemy = {
   id: "weak",
@@ -20,13 +22,6 @@ const heavy: Enemy = {
   maxHp: 999,
   attack: 2,
 };
-
-function handIds(run: ReturnType<typeof createRun>): string[] {
-  if (!run.currentCombat) {
-    throw new Error("No combat");
-  }
-  return run.currentCombat.hand.map((card) => card.id);
-}
 
 describe("endless run", () => {
   it("starts with act 1, armor and the 24-card deck", () => {
@@ -60,7 +55,10 @@ describe("endless run", () => {
     const entered = startRoom(run, { heavy });
     expect(entered.currentCombat?.armor).toBe(2);
 
-    const next = playRunHand(entered, handIds(entered));
+    const next = standRun({
+      ...entered,
+      currentCombat: stageLoss({ ...entered.currentCombat!, enemy: heavy }),
+    });
     expect(next.currentCombat?.armor).toBe(0);
     expect(next.currentCombat?.deck).toHaveLength(24);
     expect(next.currentCombat?.events.some((event) => event.type === "enemy-attacked")).toBe(true);
@@ -75,7 +73,7 @@ describe("endless run", () => {
       endless: true,
     });
     const inCombat = startRoom(run, { weak });
-    const next = playRunHand(inCombat, handIds(inCombat));
+    const next = standRun({ ...inCombat, currentCombat: stageWin(inCombat.currentCombat!) });
 
     expect(next.status).toBe("active");
     expect(next.act).toBe(2);
@@ -98,7 +96,7 @@ describe("boss phases", () => {
     const boss: Enemy = {
       id: "phase-boss",
       name: "Phase Boss",
-      maxHp: 500,
+      maxHp: 200,
       attack: 1,
       weakSuit: "hearts",
       rewardChips: 10,
@@ -107,11 +105,13 @@ describe("boss phases", () => {
         { threshold: 0.33, name: "Phase 3", modifiers: ["taxing"], attackBonus: 1 },
       ],
     };
-    const deck = createStandardDeck().filter((card) => ["A", "K"].includes(card.rank)).slice(0, 5);
     const rooms: Room[] = [{ id: "boss", type: "boss", name: "Boss", enemyId: "phase-boss" }];
-    const run = createRun({ seed: "phase-seed", rooms, deck, endless: false });
+    const run = createRun({ seed: "phase-seed", rooms, deck: createStarterDeck(), endless: false });
     const entered = startRoom(run, { "phase-boss": boss });
-    const next = playRunHand(entered, handIds(entered));
+    const next = standRun({
+      ...entered,
+      currentCombat: stageWin(entered.currentCombat!),
+    });
 
     expect(next.currentCombat?.phase).toBeGreaterThanOrEqual(2);
     expect(next.currentCombat?.events.some((event) => event.type === "boss-phase")).toBe(true);

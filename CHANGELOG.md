@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+- Replaced poker hand evaluation with a blackjack round: player hand vs dealer upcard and hole card.
+- Added `hit`, `stand`, `double`, `mulligan` and `deal` actions.
+- Added `handValue`, `isBust`, `isNaturalBlackjack`, `dealerShouldHit` and `rollCriticalMultiplier`.
+- Damage is now `(hand total + weak suit + relics) × bet × stake × crit`.
+- The player deck is both the shoe and the life bar; the house plays from its own shoe.
+- Natural 21 pays a random critical multiplier, deterministic for the run seed.
+- Rounds resolve before the next deal, so the table shows the dealer reveal.
+- Default combat is 6 rounds with 2 mulligans; the stake scales with the act.
+- `ENGINE_VERSION` is `0.7.0`; poker runs from `0.6.0` stay in history but leave the leaderboard.
+- The engine now has 97 tests.
+
 ## 0.4.0
 
 - Added `RunLog`, `RunAction` and `replayRun`.

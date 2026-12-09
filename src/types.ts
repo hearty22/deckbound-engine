@@ -18,35 +18,6 @@ export interface Card {
   bonusChips?: number;
 }
 
-export type HandRank =
-  | "high-card"
-  | "pair"
-  | "two-pair"
-  | "three-of-a-kind"
-  | "straight"
-  | "flush"
-  | "full-house"
-  | "four-of-a-kind"
-  | "straight-flush";
-
-export const HAND_RANK_ORDER: readonly HandRank[] = [
-  "high-card",
-  "pair",
-  "two-pair",
-  "three-of-a-kind",
-  "straight",
-  "flush",
-  "full-house",
-  "four-of-a-kind",
-  "straight-flush",
-];
-
-export interface HandResult {
-  rank: HandRank;
-  scoringCards: Card[];
-  baseChips: number;
-}
-
 export interface Relic {
   id: string;
   name: string;
@@ -57,6 +28,12 @@ export interface Relic {
 export interface ScoreOptions {
   weakSuit?: Suit;
   relics?: readonly Relic[];
+  /** Base bet for the round. Doubling raises it. */
+  bet?: number;
+  /** Stake multiplier of the table, usually derived from the act. */
+  stake?: number;
+  /** Multiplier applied by a natural blackjack. */
+  critMultiplier?: number;
 }
 
 export interface ScoreResult {
@@ -64,6 +41,8 @@ export interface ScoreResult {
   mult: number;
   damage: number;
   weakCards: number;
+  critical?: boolean;
+  critMultiplier?: number;
 }
 
 export type EnemyRank = "rank1" | "rank2" | "rank3" | "elite" | "boss";
@@ -89,7 +68,7 @@ export interface Enemy {
   id: string;
   name: string;
   maxHp: number;
-  /** Number of cards discarded from the player's deck when the enemy attacks. */
+  /** Number of cards discarded from the player's deck when the dealer wins a round. */
   attack: number;
   weakSuit: Suit;
   rewardChips: number;
@@ -102,36 +81,74 @@ export interface Enemy {
 
 export type CombatStatus = "active" | "won" | "retreated" | "lost";
 
+export type RoundOutcome = "won" | "pushed" | "lost";
+
+export interface RoundResult {
+  outcome: RoundOutcome;
+  playerTotal: number;
+  dealerTotal: number;
+  score?: ScoreResult;
+}
+
 export type CombatEvent =
-  | { type: "combat-started"; enemyId: string; hand: string[] }
-  | { type: "hand-played"; handRank: HandRank; score: ScoreResult; cardIds: string[] }
+  | { type: "combat-started"; enemyId: string; hand: string[]; dealerUpcard: string }
+  | { type: "card-hit"; cardId: string; total: number; soft: boolean }
+  | { type: "cards-mulliganed"; cardIds: string[] }
+  | { type: "player-stood"; total: number }
+  | { type: "player-doubled"; cardId: string; total: number }
+  | { type: "player-busted"; total: number }
+  | { type: "dealer-revealed"; cardId: string; total: number }
+  | { type: "dealer-hit"; cardId: string; total: number }
+  | { type: "dealer-busted"; total: number }
+  | {
+      type: "round-won";
+      score: ScoreResult;
+      playerTotal: number;
+      dealerTotal: number;
+      critical: boolean;
+    }
+  | { type: "round-pushed"; playerTotal: number; dealerTotal: number }
+  | { type: "round-lost"; playerTotal: number; dealerTotal: number }
   | { type: "enemy-attacked"; cardsLost: string[]; armorLost?: number }
   | { type: "boss-phase"; phase: number; name: string; modifiers: BossModifierId[] }
   | { type: "enemy-healed"; amount: number }
   | { type: "deck-shuffled" }
-  | { type: "cards-discarded"; cardIds: string[] }
   | { type: "combat-won" }
   | { type: "combat-retreated" }
   | { type: "combat-lost" };
+
+/** Player is deciding what to do with the current hand. */
+export type RoundPhase = "player" | "resolved";
 
 export interface CombatState {
   seed: string;
   enemy: Enemy;
   enemyHp: number;
-  /** Persistent run deck. Enemy attacks remove cards from here. */
+  /** Persistent run deck. Losing rounds removes cards from here. */
   deck: Card[];
+  /** Player shoe: the cards the player draws from. */
   drawPile: Card[];
   hand: Card[];
+  dealerHand: Card[];
+  dealerHole: Card | null;
+  /** The house plays from its own shoe, so the player deck stays a life bar. */
+  dealerShoe: Card[];
   discardPile: Card[];
+  dealerDiscard: Card[];
   relics: Relic[];
-  handsLeft: number;
-  discardsLeft: number;
+  roundsLeft: number;
+  mulligansLeft: number;
+  bet: number;
+  /** Stake multiplier of the table, derived from the act. */
+  stake: number;
   armor: number;
   enemyArmor: number;
   phase: number;
   modifiers: BossModifierId[];
   status: CombatStatus;
   turn: number;
+  roundPhase: RoundPhase;
+  lastRound: RoundResult | null;
   events: CombatEvent[];
 }
 
@@ -139,10 +156,11 @@ export interface StartCombatOptions {
   deck: readonly Card[];
   enemy: Enemy;
   seed: string;
-  hands?: number;
-  discards?: number;
+  rounds?: number;
+  mulligans?: number;
   armor?: number;
   relics?: readonly Relic[];
+  stake?: number;
 }
 
 export type RoomType = "combat" | "elite" | "shop" | "rest" | "event" | "boss";
@@ -270,8 +288,11 @@ export interface CreateRunOptions {
 export type RunAction =
   | { type: "enter" }
   | { type: "choose"; roomId: string }
-  | { type: "play"; cardIds: string[] }
-  | { type: "discard"; cardIds: string[] }
+  | { type: "hit" }
+  | { type: "stand" }
+  | { type: "double" }
+  | { type: "mulligan" }
+  | { type: "deal" }
   | { type: "retreat" }
   | { type: "buy"; itemId: string }
   | { type: "rest" }

@@ -9,13 +9,6 @@ interface Card {
     rank: Rank;
     bonusChips?: number;
 }
-type HandRank = "high-card" | "pair" | "two-pair" | "three-of-a-kind" | "straight" | "flush" | "full-house" | "four-of-a-kind" | "straight-flush";
-declare const HAND_RANK_ORDER: readonly HandRank[];
-interface HandResult {
-    rank: HandRank;
-    scoringCards: Card[];
-    baseChips: number;
-}
 interface Relic {
     id: string;
     name: string;
@@ -25,12 +18,20 @@ interface Relic {
 interface ScoreOptions {
     weakSuit?: Suit;
     relics?: readonly Relic[];
+    /** Base bet for the round. Doubling raises it. */
+    bet?: number;
+    /** Stake multiplier of the table, usually derived from the act. */
+    stake?: number;
+    /** Multiplier applied by a natural blackjack. */
+    critMultiplier?: number;
 }
 interface ScoreResult {
     chips: number;
     mult: number;
     damage: number;
     weakCards: number;
+    critical?: boolean;
+    critMultiplier?: number;
 }
 type EnemyRank = "rank1" | "rank2" | "rank3" | "elite" | "boss";
 type BossModifierId = "armored" | "enraged" | "taxing" | "regenerating" | "shuffler" | "suit-shift" | "greedy";
@@ -50,7 +51,7 @@ interface Enemy {
     id: string;
     name: string;
     maxHp: number;
-    /** Number of cards discarded from the player's deck when the enemy attacks. */
+    /** Number of cards discarded from the player's deck when the dealer wins a round. */
     attack: number;
     weakSuit: Suit;
     rewardChips: number;
@@ -61,15 +62,61 @@ interface Enemy {
     phases?: BossPhase[];
 }
 type CombatStatus = "active" | "won" | "retreated" | "lost";
+type RoundOutcome = "won" | "pushed" | "lost";
+interface RoundResult {
+    outcome: RoundOutcome;
+    playerTotal: number;
+    dealerTotal: number;
+    score?: ScoreResult;
+}
 type CombatEvent = {
     type: "combat-started";
     enemyId: string;
     hand: string[];
+    dealerUpcard: string;
 } | {
-    type: "hand-played";
-    handRank: HandRank;
-    score: ScoreResult;
+    type: "card-hit";
+    cardId: string;
+    total: number;
+    soft: boolean;
+} | {
+    type: "cards-mulliganed";
     cardIds: string[];
+} | {
+    type: "player-stood";
+    total: number;
+} | {
+    type: "player-doubled";
+    cardId: string;
+    total: number;
+} | {
+    type: "player-busted";
+    total: number;
+} | {
+    type: "dealer-revealed";
+    cardId: string;
+    total: number;
+} | {
+    type: "dealer-hit";
+    cardId: string;
+    total: number;
+} | {
+    type: "dealer-busted";
+    total: number;
+} | {
+    type: "round-won";
+    score: ScoreResult;
+    playerTotal: number;
+    dealerTotal: number;
+    critical: boolean;
+} | {
+    type: "round-pushed";
+    playerTotal: number;
+    dealerTotal: number;
+} | {
+    type: "round-lost";
+    playerTotal: number;
+    dealerTotal: number;
 } | {
     type: "enemy-attacked";
     cardsLost: string[];
@@ -85,43 +132,54 @@ type CombatEvent = {
 } | {
     type: "deck-shuffled";
 } | {
-    type: "cards-discarded";
-    cardIds: string[];
-} | {
     type: "combat-won";
 } | {
     type: "combat-retreated";
 } | {
     type: "combat-lost";
 };
+/** Player is deciding what to do with the current hand. */
+type RoundPhase = "player" | "resolved";
 interface CombatState {
     seed: string;
     enemy: Enemy;
     enemyHp: number;
-    /** Persistent run deck. Enemy attacks remove cards from here. */
+    /** Persistent run deck. Losing rounds removes cards from here. */
     deck: Card[];
+    /** Player shoe: the cards the player draws from. */
     drawPile: Card[];
     hand: Card[];
+    dealerHand: Card[];
+    dealerHole: Card | null;
+    /** The house plays from its own shoe, so the player deck stays a life bar. */
+    dealerShoe: Card[];
     discardPile: Card[];
+    dealerDiscard: Card[];
     relics: Relic[];
-    handsLeft: number;
-    discardsLeft: number;
+    roundsLeft: number;
+    mulligansLeft: number;
+    bet: number;
+    /** Stake multiplier of the table, derived from the act. */
+    stake: number;
     armor: number;
     enemyArmor: number;
     phase: number;
     modifiers: BossModifierId[];
     status: CombatStatus;
     turn: number;
+    roundPhase: RoundPhase;
+    lastRound: RoundResult | null;
     events: CombatEvent[];
 }
 interface StartCombatOptions {
     deck: readonly Card[];
     enemy: Enemy;
     seed: string;
-    hands?: number;
-    discards?: number;
+    rounds?: number;
+    mulligans?: number;
     armor?: number;
     relics?: readonly Relic[];
+    stake?: number;
 }
 type RoomType = "combat" | "elite" | "shop" | "rest" | "event" | "boss";
 interface Room {
@@ -278,11 +336,15 @@ type RunAction = {
     type: "choose";
     roomId: string;
 } | {
-    type: "play";
-    cardIds: string[];
+    type: "hit";
 } | {
-    type: "discard";
-    cardIds: string[];
+    type: "stand";
+} | {
+    type: "double";
+} | {
+    type: "mulligan";
+} | {
+    type: "deal";
 } | {
     type: "retreat";
 } | {
@@ -317,19 +379,45 @@ interface RunScore {
     act: number;
 }
 
+/** The dealer hits while below this total and stands on it. */
+declare const DEALER_STANDS_ON = 17;
+declare const BLACKJACK_TARGET = 21;
+interface HandValue {
+    total: number;
+    /** True when an ace is still counted as eleven. */
+    soft: boolean;
+}
+/**
+ * Total value of a blackjack hand.
+ * Aces are promoted to eleven only when that does not bust the hand.
+ */
+declare function handValue(cards: readonly Card[]): HandValue;
+declare function isBust(cards: readonly Card[]): boolean;
+/** A natural blackjack is an ace and a ten-value card on the first two cards. */
+declare function isNaturalBlackjack(cards: readonly Card[]): boolean;
+declare function dealerShouldHit(cards: readonly Card[]): boolean;
+/**
+ * Random critical multiplier for a natural blackjack, between 1.5 and 3.0.
+ * Deterministic for a given seed so replays stay verifiable.
+ */
+declare function rollCriticalMultiplier(seed: string): number;
+
 /** Creates a fresh 52-card deck in a stable order. */
 declare function createStandardDeck(): Card[];
 /** Twenty-four cards, ranks 2 through 7 in every suit. The Deckbound starting deck. */
 declare function createStarterDeck(): Card[];
-/** Numeric value used for straights: 2 through 14, with ace high by default. */
+/** Numeric value used for ordering: 2 through 14, with ace high. */
 declare function rankValue(rank: Rank): number;
-/** Chips contributed by a single card, including modifiers. */
-declare function cardChips(card: Card): number;
+/** Points contributed by a single card, including modifiers. */
+declare function cardValue(card: Card): number;
 
-declare const HAND_SIZE = 5;
+/** Folds the resolved table and deals the next round. */
+declare function nextRound(state: CombatState): CombatState;
 declare function startCombat(options: StartCombatOptions): CombatState;
-declare function playHand(state: CombatState, cardIds: readonly string[]): CombatState;
-declare function discardCards(state: CombatState, cardIds: readonly string[]): CombatState;
+declare function hit(state: CombatState): CombatState;
+declare function stand(state: CombatState): CombatState;
+declare function double(state: CombatState): CombatState;
+declare function mulligan(state: CombatState): CombatState;
 declare function retreatCombat(state: CombatState): CombatState;
 /** Cards that survive the combat, in deterministic order. */
 declare function getRemainingDeck(state: CombatState): Card[];
@@ -375,15 +463,6 @@ declare function getEvent(id: string): GameEvent;
 declare function chooseEventOption(run: RunState, optionId: string): RunState;
 declare function getEventOptions(event: GameEvent): readonly EventOption[];
 
-/** Relative strength of a hand rank. Higher is better. */
-declare function handRankValue(rank: HandRank): number;
-/**
- * Evaluates one to five cards and returns the best poker hand.
- * Straights, flushes, full houses and straight flushes require five cards.
- * Scoring cards are the cards that contribute chips.
- */
-declare function evaluateHand(cards: readonly Card[]): HandResult;
-
 declare function scoreRun(run: RunState): RunScore;
 /**
  * Replays a complete run log with the same deterministic engine.
@@ -414,8 +493,11 @@ declare function getCurrentRoom(run: RunState): Room;
 declare function getNextRoomIds(run: RunState): string[];
 declare function getNextRooms(run: RunState): Room[];
 declare function startRoom(run: RunState, enemies?: Readonly<Record<string, Enemy>>): RunState;
-declare function playRunHand(run: RunState, cardIds: readonly string[]): RunState;
-declare function discardRunCards(run: RunState, cardIds: readonly string[]): RunState;
+declare function hitRun(run: RunState): RunState;
+declare function standRun(run: RunState): RunState;
+declare function doubleRun(run: RunState): RunState;
+declare function mulliganRun(run: RunState): RunState;
+declare function nextRoundRun(run: RunState): RunState;
 declare function retreatRun(run: RunState): RunState;
 declare function advanceRoom(run: RunState): RunState;
 declare function chooseRoom(run: RunState, roomId: string): RunState;
@@ -433,11 +515,14 @@ interface RunSummary {
 }
 declare function getRunSummary(run: RunState): RunSummary;
 
+/** Extra chips per card of the boss weak suit held in the final hand. */
+declare const WEAK_SUIT_BONUS = 2;
 /**
- * Computes chips, multiplier and damage for a played hand.
- * A weak-suit card adds one point of multiplier per scoring card.
+ * Turns a finished blackjack hand into damage.
+ * Chips come from the hand total, the weak suit and relics.
+ * The multiplier is the bet times the table stake, boosted by a critical hit.
  */
-declare function scoreHand(hand: HandResult, options?: ScoreOptions): ScoreResult;
+declare function scoreBlackjackHand(cards: readonly Card[], options?: ScoreOptions): ScoreResult;
 
 declare function generateShop(run: RunState): ShopItem[];
 declare function generateRewards(run: RunState): Reward[];
@@ -446,7 +531,7 @@ declare function claimReward(run: RunState, rewardId: string): RunState;
 declare function skipReward(run: RunState): RunState;
 declare function useRest(run: RunState): RunState;
 
-declare const ENGINE_VERSION = "0.6.0";
+declare const ENGINE_VERSION = "0.7.0";
 
-export { BOSS_ARCHETYPES, BOSS_MODIFIERS, ENEMIES, ENEMY_POOLS, ENGINE_VERSION, EVENTS, EVENT_IDS, HAND_RANK_ORDER, HAND_SIZE, RANKS, RELIC_POOL, SUITS, SUIT_SYMBOLS, advanceRoom, buyShopItem, cardChips, chooseEventOption, chooseRoom, claimReward, createActMap, createActOneRooms, createBoss, createRng, createRun, createStandardDeck, createStarterDeck, discardCards, discardRunCards, enemiesForRank, evaluateHand, generateRewards, generateShop, getBossModifier, getCurrentRoom, getEnemy, getEvent, getEventOptions, getNextRoomIds, getNextRooms, getRemainingDeck, getRunSummary, handRankValue, hashSeed, isCombatOver, playHand, playRunHand, rankValue, relicPrice, replayRun, retreatCombat, retreatRun, scoreHand, scoreRun, skipReward, startCombat, startRoom, useRest };
-export type { BossModifier, BossModifierId, BossPhase, Card, CombatEvent, CombatState, CombatStatus, CreateRunOptions, CurrentEvent, Enemy, EnemyRank, EventEffect, EventOption, EventOutcome, GameEvent, HandRank, HandResult, Rank, Relic, Reward, Rng, Room, RoomType, RunAction, RunEvent, RunLog, RunScore, RunState, RunStatus, RunSummary, ScoreOptions, ScoreResult, ShopItem, ShopItemKind, StartCombatOptions, Suit };
+export { BLACKJACK_TARGET, BOSS_ARCHETYPES, BOSS_MODIFIERS, DEALER_STANDS_ON, ENEMIES, ENEMY_POOLS, ENGINE_VERSION, EVENTS, EVENT_IDS, RANKS, RELIC_POOL, SUITS, SUIT_SYMBOLS, WEAK_SUIT_BONUS, advanceRoom, buyShopItem, cardValue, chooseEventOption, chooseRoom, claimReward, createActMap, createActOneRooms, createBoss, createRng, createRun, createStandardDeck, createStarterDeck, dealerShouldHit, double, doubleRun, enemiesForRank, generateRewards, generateShop, getBossModifier, getCurrentRoom, getEnemy, getEvent, getEventOptions, getNextRoomIds, getNextRooms, getRemainingDeck, getRunSummary, handValue, hashSeed, hit, hitRun, isBust, isCombatOver, isNaturalBlackjack, mulligan, mulliganRun, nextRound, nextRoundRun, rankValue, relicPrice, replayRun, retreatCombat, retreatRun, rollCriticalMultiplier, scoreBlackjackHand, scoreRun, skipReward, stand, standRun, startCombat, startRoom, useRest };
+export type { BossModifier, BossModifierId, BossPhase, Card, CombatEvent, CombatState, CombatStatus, CreateRunOptions, CurrentEvent, Enemy, EnemyRank, EventEffect, EventOption, EventOutcome, GameEvent, HandValue, Rank, Relic, Reward, Rng, Room, RoomType, RoundOutcome, RoundPhase, RoundResult, RunAction, RunEvent, RunLog, RunScore, RunState, RunStatus, RunSummary, ScoreOptions, ScoreResult, ShopItem, ShopItemKind, StartCombatOptions, Suit };

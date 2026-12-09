@@ -7,12 +7,14 @@ import {
   createRun,
   getNextRooms,
   getRunSummary,
-  playRunHand,
   retreatRun,
+  standRun,
   startRoom,
 } from "../src/run.js";
 import { claimReward, skipReward } from "../src/shop.js";
 import type { Enemy, Room } from "../src/types.js";
+
+import { stageLoss, stageWin } from "./helpers.js";
 
 const weak: Enemy = {
   id: "weak",
@@ -44,13 +46,6 @@ function testRooms(): Room[] {
     { id: "shop", type: "shop", name: "Shop" },
     { id: "boss", type: "boss", name: "Boss", enemyId: "weak" },
   ];
-}
-
-function handIds(run: ReturnType<typeof createRun>): string[] {
-  if (!run.currentCombat) {
-    throw new Error("No combat");
-  }
-  return run.currentCombat.hand.map((card) => card.id);
 }
 
 describe("createRun", () => {
@@ -101,7 +96,7 @@ describe("combat resolution", () => {
   it("rewards chips and opens a reward choice", () => {
     const run = createRun({ seed: "run-1", rooms: testRooms(), deck: createStarterDeck() });
     const inCombat = startRoom(run, { weak });
-    const next = playRunHand(inCombat, handIds(inCombat));
+    const next = standRun({ ...inCombat, currentCombat: stageWin(inCombat.currentCombat!) });
 
     expect(next.currentCombat).toBeNull();
     expect(next.roomIndex).toBe(0);
@@ -121,7 +116,7 @@ describe("combat resolution", () => {
   it("skips a reward and advances without adding a card", () => {
     const run = createRun({ seed: "run-1", rooms: testRooms(), deck: createStarterDeck() });
     const inCombat = startRoom(run, { weak });
-    const afterWin = playRunHand(inCombat, handIds(inCombat));
+    const afterWin = standRun({ ...inCombat, currentCombat: stageWin(inCombat.currentCombat!) });
     const next = skipReward(afterWin);
 
     expect(next.pendingReward).toBeNull();
@@ -136,7 +131,7 @@ describe("combat resolution", () => {
       deck: createStarterDeck(),
     });
     const inCombat = startRoom(run, { weak });
-    const next = playRunHand(inCombat, handIds(inCombat));
+    const next = standRun({ ...inCombat, currentCombat: stageWin(inCombat.currentCombat!) });
 
     expect(next.status).toBe("won");
     expect(next.chips).toBe(10);
@@ -155,15 +150,15 @@ describe("combat resolution", () => {
       deck: createStarterDeck(),
     });
     const inCombat = startRoom(run, { tough });
-    const afterHand = playRunHand(inCombat, handIds(inCombat));
-    const next = retreatRun(afterHand);
+    const afterWin = standRun({ ...inCombat, currentCombat: stageWin(inCombat.currentCombat!) });
+    const next = retreatRun(afterWin);
 
     expect(next.currentCombat).toBeNull();
     expect(next.roomIndex).toBe(1);
     expect(next.chips).toBe(0);
     expect(next.status).toBe("active");
     expect(next.deck).toHaveLength(24);
-    expect(next.armor).toBe(1);
+    expect(next.armor).toBe(2);
   });
 
   it("loses the run when the deck empties", () => {
@@ -173,7 +168,13 @@ describe("combat resolution", () => {
       deck: createStarterDeck(),
     });
     const inCombat = startRoom(run, { lethal });
-    const next = playRunHand(inCombat, handIds(inCombat));
+    const combat = stageLoss({
+      ...inCombat.currentCombat!,
+      deck: [],
+      drawPile: [],
+      discardPile: [],
+    });
+    const next = standRun({ ...inCombat, currentCombat: combat });
 
     expect(next.status).toBe("lost");
     expect(next.deck).toHaveLength(0);
@@ -220,7 +221,10 @@ describe("advanceRoom", () => {
   it("advances through a shop after claiming the reward", () => {
     const run = createRun({ seed: "run-1", rooms: testRooms(), deck: createStarterDeck() });
     const inCombat = startRoom(run, { weak });
-    const afterFirst = playRunHand(inCombat, handIds(inCombat));
+    const afterFirst = standRun({
+      ...inCombat,
+      currentCombat: stageWin(inCombat.currentCombat!),
+    });
     const afterReward = claimReward(afterFirst, afterFirst.pendingReward![0]!.id);
     const afterShop = advanceRoom(afterReward);
 

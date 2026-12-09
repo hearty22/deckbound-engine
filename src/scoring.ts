@@ -1,25 +1,39 @@
-import { cardChips } from "./cards.js";
-import type { HandResult, ScoreOptions, ScoreResult } from "./types.js";
+import { handValue } from "./blackjack.js";
+import type { Card, ScoreOptions, ScoreResult } from "./types.js";
+
+/** Extra chips per card of the boss weak suit held in the final hand. */
+export const WEAK_SUIT_BONUS = 2;
 
 /**
- * Computes chips, multiplier and damage for a played hand.
- * A weak-suit card adds one point of multiplier per scoring card.
+ * Turns a finished blackjack hand into damage.
+ * Chips come from the hand total, the weak suit and relics.
+ * The multiplier is the bet times the table stake, boosted by a critical hit.
  */
-export function scoreHand(hand: HandResult, options: ScoreOptions = {}): ScoreResult {
-  const cardChipsTotal = hand.scoringCards.reduce((total, card) => total + cardChips(card), 0);
+export function scoreBlackjackHand(
+  cards: readonly Card[],
+  options: ScoreOptions = {},
+): ScoreResult {
+  const hand = handValue(cards);
+  const bet = Math.max(1, options.bet ?? 1);
+  const stake = Math.max(1, options.stake ?? 3);
+  const critMultiplier = Math.max(1, options.critMultiplier ?? 1);
+
   const relicChips = options.relics?.reduce((total, relic) => total + (relic.chips ?? 0), 0) ?? 0;
   const relicMult = options.relics?.reduce((total, relic) => total + (relic.mult ?? 0), 0) ?? 0;
   const weakCards = options.weakSuit
-    ? hand.scoringCards.filter((card) => card.suit === options.weakSuit).length
+    ? cards.filter((card) => card.suit === options.weakSuit).length
     : 0;
 
-  const chips = hand.baseChips + cardChipsTotal + relicChips;
-  const mult = 1 + weakCards + relicMult;
+  const chips = hand.total + weakCards * WEAK_SUIT_BONUS + relicChips;
+  const mult = Math.round((bet + relicMult) * stake * critMultiplier * 10) / 10;
+  const damage = Math.round(chips * mult);
 
   return {
     chips,
     mult,
-    damage: chips * mult,
+    damage,
     weakCards,
+    critical: critMultiplier > 1,
+    critMultiplier,
   };
 }

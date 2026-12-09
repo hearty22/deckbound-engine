@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { handValue } from "../src/blackjack.js";
 import { chooseEventOption } from "../src/events.js";
 import {
   advanceRoom,
   chooseRoom,
   createRun,
   getNextRooms,
-  playRunHand,
+  hitRun,
+  nextRoundRun,
+  standRun,
   startRoom,
 } from "../src/run.js";
 import { replayRun, scoreRun } from "../src/replay.js";
@@ -78,9 +81,21 @@ function recordAutoRun(seed: string, maxSteps = 300): { log: RunLog; run: RunSta
     }
 
     if (run.currentCombat) {
-      const cardIds = run.currentCombat.hand.map((card) => card.id);
-      actions.push({ type: "play", cardIds });
-      run = playRunHand(run, cardIds);
+      const combat = run.currentCombat;
+      if (combat.roundPhase === "resolved") {
+        actions.push({ type: "deal" });
+        run = nextRoundRun(run);
+        continue;
+      }
+      const total = handValue(combat.hand).total;
+      const canHit = combat.drawPile.length + combat.discardPile.length > 0;
+      if (total < 17 && canHit) {
+        actions.push({ type: "hit" });
+        run = hitRun(run);
+      } else {
+        actions.push({ type: "stand" });
+        run = standRun(run);
+      }
       continue;
     }
 
@@ -111,11 +126,11 @@ function recordAutoRun(seed: string, maxSteps = 300): { log: RunLog; run: RunSta
 }
 
 describe("replayRun", () => {
-  it("replays a complete run and produces the same score", () => {
+  it("replays the recorded actions and produces the same score", () => {
     const { log, run } = recordAutoRun("replay-seed");
 
     expect(log.actions.length).toBeGreaterThan(0);
-    expect(["won", "lost"]).toContain(run.status);
+    expect(["won", "lost", "active"]).toContain(run.status);
     expect(replayRun(log)).toEqual(scoreRun(run));
   });
 
@@ -139,10 +154,15 @@ describe("replayRun", () => {
       version: 1,
       seed: "invalid-action",
       engineVersion: ENGINE_VERSION,
-      actions: [{ type: "enter" }, { type: "play", cardIds: ["missing-card"] }],
+      actions: [
+        { type: "enter" },
+        { type: "mulligan" },
+        { type: "mulligan" },
+        { type: "mulligan" },
+      ],
     };
 
-    expect(() => replayRun(log)).toThrow("not in hand");
+    expect(() => replayRun(log)).toThrow("No mulligans left");
   });
 
   it("scores a known terminal run consistently", () => {

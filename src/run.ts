@@ -1,10 +1,19 @@
 import { createStarterDeck } from "./cards.js";
-import { discardCards, getRemainingDeck, playHand, retreatCombat, startCombat } from "./combat.js";
+import {
+  double,
+  getRemainingDeck,
+  hit,
+  mulligan,
+  nextRound,
+  retreatCombat,
+  stand,
+  startCombat,
+} from "./combat.js";
+import type { CombatState, CreateRunOptions, Enemy, Room, RunState } from "./types.js";
 import { ENEMIES } from "./content/enemies.js";
 import { createActMap } from "./content/rooms.js";
 import { advanceAfterRoom, cloneRun } from "./run-utils.js";
 import { generateRewards, generateShop } from "./shop.js";
-import type { CreateRunOptions, Enemy, Room, RunState } from "./types.js";
 
 function normalizeRooms(rooms: readonly Room[]): Room[] {
   if (rooms.length === 0) {
@@ -153,6 +162,7 @@ export function startRoom(
     seed: `${next.seed}:room:${room.id}`,
     armor: next.armor,
     relics: next.relics,
+    stake: 4 + next.act,
   });
 
   return next;
@@ -230,24 +240,34 @@ function resolveCombat(run: RunState, combat: RunState["currentCombat"]): RunSta
   return next;
 }
 
-export function playRunHand(run: RunState, cardIds: readonly string[]): RunState {
+function applyCombatAction(run: RunState, action: (combat: CombatState) => CombatState): RunState {
   if (!run.currentCombat) {
     throw new Error("No combat in progress");
   }
 
   const next = cloneRun(run);
-  next.currentCombat = playHand(next.currentCombat!, cardIds);
+  next.currentCombat = action(next.currentCombat!);
   return next.currentCombat.status === "active" ? next : resolveCombat(next, next.currentCombat);
 }
 
-export function discardRunCards(run: RunState, cardIds: readonly string[]): RunState {
-  if (!run.currentCombat) {
-    throw new Error("No combat in progress");
-  }
+export function hitRun(run: RunState): RunState {
+  return applyCombatAction(run, hit);
+}
 
-  const next = cloneRun(run);
-  next.currentCombat = discardCards(next.currentCombat!, cardIds);
-  return next;
+export function standRun(run: RunState): RunState {
+  return applyCombatAction(run, stand);
+}
+
+export function doubleRun(run: RunState): RunState {
+  return applyCombatAction(run, double);
+}
+
+export function mulliganRun(run: RunState): RunState {
+  return applyCombatAction(run, mulligan);
+}
+
+export function nextRoundRun(run: RunState): RunState {
+  return applyCombatAction(run, nextRound);
 }
 
 export function retreatRun(run: RunState): RunState {
