@@ -1,0 +1,60 @@
+{
+  "name": "@hearty22/deckbound-engine",
+  "version": "0.1.0",
+  "description": "Deterministic poker roguelite engine: cards, hand evaluation, combat, and run state.",
+  "type": "module",
+  "author": "Facundo Escalante",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hearty22/deckbound-engine.git"
+  },
+  "homepage": "https://github.com/hearty22/deckbound-engine#readme",
+  "bugs": {
+    "url": "https://github.com/hearty22/deckbound-engine/issues"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "keywords": [
+    "game-engine",
+    "poker",
+    "roguelite",
+    "typescript",
+    "deterministic"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "tsup": "^9.0.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}
