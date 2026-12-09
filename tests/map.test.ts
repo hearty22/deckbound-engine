@@ -110,6 +110,11 @@ describe("createActMap", () => {
     }
   });
 
+  it("uses a unique name for every room", () => {
+    const rooms = createActMap("map-seed");
+    expect(new Set(rooms.map((room) => room.name)).size).toBe(rooms.length);
+  });
+
   it("changes the map when the seed changes", () => {
     const first = createActMap("map-seed");
     const second = createActMap("other-seed");

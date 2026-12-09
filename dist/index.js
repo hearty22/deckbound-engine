@@ -887,9 +887,9 @@ function chooseEventOption(run, optionId) {
     throw new Error(`You need ${option.requiresChips} chips`);
   }
   const next = cloneRun(run);
-  const effects = option.effects.map((effect) => applyEffect(next, effect));
+  const effects = option.effects.map((effect) => applyEffect(next, effect)).filter((item) => item !== "sin cambios");
   const outcome = {
-    message: `${option.label}: ${effects.filter((item) => item !== "sin cambios").join(", ") || "sin cambios"}.`,
+    message: `${option.label}: ${effects.join(", ") || "sin cambios"}.`,
     effects
   };
   next.currentEvent = {
@@ -919,7 +919,14 @@ var COMBAT_NAMES = [
   "Warehouse",
   "Loading Dock"
 ];
-var ELITE_NAMES = ["Audit Floor", "Blackout Wing", "War Room"];
+var ELITE_NAMES = [
+  "Audit Floor",
+  "Blackout Wing",
+  "War Room",
+  "Compliance Bay",
+  "Incident Room",
+  "Boardroom"
+];
 var SHOP_NAMES = ["Supply Closet", "Vault", "Corner Store"];
 var REST_NAMES = ["Break Room", "Rooftop", "Quiet Room"];
 var EVENT_NAMES = [
@@ -1506,7 +1513,7 @@ function getRunSummary(run) {
 }
 
 // src/version.ts
-var ENGINE_VERSION = "0.5.0";
+var ENGINE_VERSION = "0.5.1";
 
 // src/replay.ts
 function applyAction(run, action) {

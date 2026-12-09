@@ -14,7 +14,14 @@ const COMBAT_NAMES = [
   "Loading Dock",
 ];
 
-const ELITE_NAMES = ["Audit Floor", "Blackout Wing", "War Room"];
+const ELITE_NAMES = [
+  "Audit Floor",
+  "Blackout Wing",
+  "War Room",
+  "Compliance Bay",
+  "Incident Room",
+  "Boardroom",
+];
 const SHOP_NAMES = ["Supply Closet", "Vault", "Corner Store"];
 const REST_NAMES = ["Break Room", "Rooftop", "Quiet Room"];
 const EVENT_NAMES = [

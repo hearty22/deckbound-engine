@@ -1,6 +1,6 @@
 {
   "name": "@hearty22/deckbound-engine",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Deterministic poker roguelite engine: cards, hand evaluation, combat, and run state.",
   "type": "module",
   "author": "Facundo Escalante",

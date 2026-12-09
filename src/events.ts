@@ -320,9 +320,11 @@ export function chooseEventOption(run: RunState, optionId: string): RunState {
   }
 
   const next = cloneRun(run);
-  const effects = option.effects.map((effect) => applyEffect(next, effect));
+  const effects = option.effects
+    .map((effect) => applyEffect(next, effect))
+    .filter((item) => item !== "sin cambios");
   const outcome: EventOutcome = {
-    message: `${option.label}: ${effects.filter((item) => item !== "sin cambios").join(", ") || "sin cambios"}.`,
+    message: `${option.label}: ${effects.join(", ") || "sin cambios"}.`,
     effects,
   };
 
