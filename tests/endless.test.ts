@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createStarterDeck } from "../src/cards.js";
+import { createStandardDeck, createStarterDeck } from "../src/cards.js";
 import { createBoss } from "../src/content/bosses.js";
 import { createRun, playRunHand, startRoom } from "../src/run.js";
 import type { Enemy, Room } from "../src/types.js";
@@ -90,5 +90,30 @@ describe("endless run", () => {
     expect(act1.name).toBe("The House");
     expect(act3.name).not.toBe(act1.name);
     expect(act3.maxHp).toBeGreaterThan(act1.maxHp);
+  });
+});
+
+describe("boss phases", () => {
+  it("advances to phase 2 when the boss drops below two thirds", () => {
+    const boss: Enemy = {
+      id: "phase-boss",
+      name: "Phase Boss",
+      maxHp: 500,
+      attack: 1,
+      weakSuit: "hearts",
+      rewardChips: 10,
+      phases: [
+        { threshold: 0.66, name: "Phase 2", modifiers: ["enraged"], attackBonus: 1 },
+        { threshold: 0.33, name: "Phase 3", modifiers: ["taxing"], attackBonus: 1 },
+      ],
+    };
+    const deck = createStandardDeck().filter((card) => ["A", "K"].includes(card.rank)).slice(0, 5);
+    const rooms: Room[] = [{ id: "boss", type: "boss", name: "Boss", enemyId: "phase-boss" }];
+    const run = createRun({ seed: "phase-seed", rooms, deck, endless: false });
+    const entered = startRoom(run, { "phase-boss": boss });
+    const next = playRunHand(entered, handIds(entered));
+
+    expect(next.currentCombat?.phase).toBeGreaterThanOrEqual(2);
+    expect(next.currentCombat?.events.some((event) => event.type === "boss-phase")).toBe(true);
   });
 });

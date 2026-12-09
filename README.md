@@ -20,7 +20,7 @@ The package is consumed directly from GitHub, pinned by tag:
 ```json
 {
   "dependencies": {
-    "@hearty22/deckbound-engine": "github:hearty22/deckbound-engine#v0.5.2"
+    "@hearty22/deckbound-engine": "github:hearty22/deckbound-engine#v0.6.0"
   }
 }
 ```
@@ -68,7 +68,8 @@ console.log(score.damage);
 ### Combat
 
 - `startCombat({ deck, enemy, seed, relics })`.
-- `playHand(state, cardIds)` evaluates one to five cards, damages the enemy and triggers the enemy attack if it survives.
+- `playHand(state, cardIds)` evaluates one to five cards, damages enemy armor first, applies boss phases and triggers the enemy attack if it survives.
+- Player armor absorbs enemy discards before the deck loses cards; armor persists between combats up to 5.
 - `discardCards(state, cardIds)` swaps cards without triggering an attack.
 - `retreatCombat(state)` ends the combat and keeps the remaining deck.
 - `getRemainingDeck(state)` returns the cards that survive the combat.
@@ -76,14 +77,15 @@ console.log(score.damage);
 
 ### Run and map
 
-- `createActMap(seed)` builds a deterministic 9-row act: Lobby, seven rows of two or three rooms, and The House.
-- `createRun({ seed })` starts the act with the 20-card starter deck.
+- `createActMap(seed, act)` builds a deterministic 9-row act: Lobby, seven rows of two or three rooms, and a boss.
+- `createRun({ seed })` starts an endless run at act 1 with the 24-card starter deck and 2 armor cards.
 - `startRoom(run)` starts combat for combat, elite and boss rooms, generates a shop, marks a rest room or opens an event.
 - `chooseRoom(run, roomId)` moves to a reachable room when the current room has several exits.
 - `playRunHand`, `discardRunCards` and `retreatRun` update the active combat.
 - `advanceRoom(run)` completes a shop, rest or resolved event and opens the next choice.
+- Winning a boss calls `startNextAct`: the act counter increments, a new map is generated and the run continues.
 - `getNextRooms(run)` and `getNextRoomIds(run)` list the exits of the current room.
-- `getRunSummary(run)` returns status, chips, total chips earned, deck size, relics and current room.
+- `getRunSummary(run)` returns act, armor, status, chips, deck size, relics and current room.
 
 ```ts
 import { claimReward, createRun, playHand, startRoom } from "@hearty22/deckbound-engine";
@@ -100,11 +102,14 @@ const afterReward = afterHand.pendingReward
   : afterHand;
 ```
 
-### Enemies
+### Enemies and bosses
 
 - Enemies are grouped by rank: `rank1`, `rank2`, `rank3`, `elite` and `boss`.
 - `ENEMY_POOLS` lists the candidates for each rank.
-- Map generation draws enemies deterministically from the pool using the run seed.
+- `createBoss(seed, act)` generates a deterministic boss with an archetype, modifiers and three phases.
+- Boss modifiers: armored, enraged, taxing, regenerating, shuffler, suit-shift and greedy.
+- Bosses scale HP and attack with the act.
+- Map generation draws regular enemies deterministically from the pool using the run seed.
 - `getEnemy(id)` returns one enemy; `enemiesForRank(rank)` returns the pool.
 
 ### Events
@@ -140,7 +145,7 @@ const afterReward = afterHand.pendingReward
 - `scoreRun(run)` computes the leaderboard score from a terminal run.
 - The API uses replay to reject runs whose claimed score does not match the engine.
 
-A run log records the seed and the ordered actions: enter, choose, play, discard, retreat, buy, rest, event, claim, skip and advance.
+A run log records the seed and the ordered actions: enter, choose, play, discard, retreat, buy, rest, event, claim, skip and advance. The engine version identifies the endless ruleset.
 
 ### RNG
 
