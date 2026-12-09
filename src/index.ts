@@ -1,5 +1,6 @@
 export * from "./cards.js";
 export * from "./combat.js";
+export * from "./content/bosses.js";
 export * from "./content/enemies.js";
 export * from "./content/relics.js";
 export * from "./content/rooms.js";

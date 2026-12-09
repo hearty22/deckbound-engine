@@ -102,7 +102,7 @@ describe("playHand", () => {
     state = playHand(state, handIds(state));
 
     expect(state.status).toBe("retreated");
-    expect(state.deck).toHaveLength(17);
+    expect(state.deck).toHaveLength(21);
     expect(state.events.some((event) => event.type === "combat-retreated")).toBe(true);
   });
 

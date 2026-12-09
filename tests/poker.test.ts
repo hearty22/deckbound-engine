@@ -43,12 +43,12 @@ describe("createStandardDeck", () => {
 });
 
 describe("createStarterDeck", () => {
-  it("creates twenty unique cards from ranks 2 through 6", () => {
+  it("creates twenty-four unique cards from ranks 2 through 7", () => {
     const deck = createStarterDeck();
-    expect(deck).toHaveLength(20);
-    expect(new Set(deck.map((item) => item.id)).size).toBe(20);
+    expect(deck).toHaveLength(24);
+    expect(new Set(deck.map((item) => item.id)).size).toBe(24);
     expect(new Set(deck.map((item) => item.rank))).toEqual(
-      new Set<Rank>(["2", "3", "4", "5", "6"]),
+      new Set<Rank>(["2", "3", "4", "5", "6", "7"]),
     );
     expect(new Set(deck.map((item) => item.suit)).size).toBe(4);
   });

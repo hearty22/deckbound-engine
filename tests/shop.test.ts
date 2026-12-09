@@ -62,7 +62,7 @@ describe("buyShopItem", () => {
     const cardItem = shopRun.shop!.find((entry) => entry.kind === "card")!;
     const afterCard = buyShopItem(shopRun, cardItem.id);
     expect(afterCard.chips).toBe(100 - cardItem.price);
-    expect(afterCard.deck).toHaveLength(21);
+    expect(afterCard.deck).toHaveLength(25);
     expect(afterCard.shop?.find((entry) => entry.id === cardItem.id)?.sold).toBe(true);
     expect(() => buyShopItem(afterCard, cardItem.id)).toThrow("sold");
 
@@ -94,7 +94,7 @@ describe("useRest", () => {
     const entered = startRoom(run);
     const next = useRest(entered);
 
-    expect(next.deck).toHaveLength(23);
+    expect(next.deck).toHaveLength(27);
     expect(next.restUsed).toBe(true);
     expect(next.events.some((event) => event.type === "rest-used")).toBe(true);
     expect(() => useRest(next)).toThrow("already used");

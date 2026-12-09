@@ -45,6 +45,7 @@ export function scoreRun(run: RunState): RunScore {
     run.totalChipsEarned +
     run.deck.length * 5 +
     roomsCleared * 10 +
+    run.act * 100 +
     (run.status === "won" ? 100 : 0) +
     run.relics.length * 8;
 
@@ -55,6 +56,7 @@ export function scoreRun(run: RunState): RunScore {
     deckSize: run.deck.length,
     roomsCleared,
     relics: run.relics.length,
+    act: run.act,
   };
 }
 

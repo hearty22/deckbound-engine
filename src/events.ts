@@ -165,8 +165,11 @@ export const EVENTS: Record<string, GameEvent> = {
       {
         id: "restock",
         label: "Reponer cartas",
-        description: "Curás 2 cartas.",
-        effects: [{ type: "heal", amount: 2 }],
+        description: "Curás 2 cartas y ganás 1 de armadura.",
+        effects: [
+          { type: "heal", amount: 2 },
+          { type: "armor", amount: 1 },
+        ],
       },
       {
         id: "scrap",
@@ -293,6 +296,11 @@ function applyEffect(run: RunState, effect: EventEffect): string {
     case "relic": {
       const name = addRelic(run);
       return name ? `reliquia: ${name}` : "no quedaban reliquias";
+    }
+    case "armor": {
+      const before = run.armor;
+      run.armor = Math.min(5, run.armor + effect.amount);
+      return `+${run.armor - before} armadura`;
     }
     case "nothing":
       return "sin cambios";

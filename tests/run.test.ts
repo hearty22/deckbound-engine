@@ -54,15 +54,15 @@ function handIds(run: ReturnType<typeof createRun>): string[] {
 }
 
 describe("createRun", () => {
-  it("starts with a twenty-card deck and the first room", () => {
+  it("starts with a twenty-four-card deck and the first room", () => {
     const run = createRun({ seed: "run-1", rooms: testRooms(), deck: createStarterDeck() });
     const summary = getRunSummary(run);
 
     expect(run.status).toBe("active");
-    expect(run.deck).toHaveLength(20);
+    expect(run.deck).toHaveLength(24);
     expect(run.roomIndex).toBe(0);
     expect(summary.roomName).toBe("Room 1");
-    expect(summary.deckSize).toBe(20);
+    expect(summary.deckSize).toBe(24);
   });
 });
 
@@ -162,7 +162,8 @@ describe("combat resolution", () => {
     expect(next.roomIndex).toBe(1);
     expect(next.chips).toBe(0);
     expect(next.status).toBe("active");
-    expect(next.deck).toHaveLength(19);
+    expect(next.deck).toHaveLength(24);
+    expect(next.armor).toBe(1);
   });
 
   it("loses the run when the deck empties", () => {

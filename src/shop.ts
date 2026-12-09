@@ -200,6 +200,7 @@ export function useRest(run: RunState): RunState {
   const next = cloneRun(run);
   const cards = createHealCards(next, 3, `rest-${roomKey(next)}`);
   next.deck.push(...cards);
+  next.armor = Math.min(5, next.armor + 1);
   next.restUsed = true;
   next.events.push({ type: "rest-used", healed: cards.length });
   return next;

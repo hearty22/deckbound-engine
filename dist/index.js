@@ -44,7 +44,7 @@ function createStandardDeck() {
     }))
   );
 }
-var STARTER_RANKS = ["2", "3", "4", "5", "6"];
+var STARTER_RANKS = ["2", "3", "4", "5", "6", "7"];
 function createStarterDeck() {
   return SUITS.flatMap(
     (suit) => STARTER_RANKS.map((rank) => ({
@@ -224,6 +224,7 @@ function scoreHand(hand, options = {}) {
 
 // src/combat.ts
 var HAND_SIZE = 5;
+var MAX_ARMOR = 5;
 function cloneCombat(state) {
   return {
     ...state,
@@ -232,6 +233,7 @@ function cloneCombat(state) {
     hand: [...state.hand],
     discardPile: [...state.discardPile],
     relics: [...state.relics],
+    modifiers: [...state.modifiers],
     events: [...state.events]
   };
 }
@@ -281,8 +283,56 @@ function selectCards(state, cardIds) {
   }
   return cards;
 }
+function addModifier(state, id) {
+  if (!state.modifiers.includes(id)) {
+    state.modifiers.push(id);
+  }
+}
+function phaseAttackBonus(state) {
+  return state.enemy.phases?.slice(0, Math.max(0, state.phase - 1)).reduce((total, phase) => total + (phase.attackBonus ?? 0), 0) ?? 0;
+}
+function applyPhase(state) {
+  const phases = state.enemy.phases;
+  if (!phases || phases.length === 0) {
+    return;
+  }
+  const ratio = state.enemyHp / state.enemy.maxHp;
+  const target = ratio <= 0.33 ? 3 : ratio <= 0.66 ? 2 : 1;
+  while (state.phase < target) {
+    const phase = phases[state.phase - 1];
+    state.phase += 1;
+    if (!phase) {
+      continue;
+    }
+    for (const modifier of phase.modifiers) {
+      addModifier(state, modifier);
+    }
+    if (phase.weakSuit) {
+      state.enemy = { ...state.enemy, weakSuit: phase.weakSuit };
+    }
+    if (state.modifiers.includes("armored")) {
+      state.enemyArmor += Math.max(10, Math.round(state.enemy.maxHp * 0.08));
+    }
+    state.events.push({
+      type: "boss-phase",
+      phase: state.phase,
+      name: phase.name,
+      modifiers: [...phase.modifiers]
+    });
+  }
+}
+function enemyAttackCount(state) {
+  let attack = state.enemy.attack + phaseAttackBonus(state);
+  if (state.modifiers.includes("taxing")) {
+    attack += 1;
+  }
+  if (state.modifiers.includes("enraged") && state.enemyHp < state.enemy.maxHp * 0.5) {
+    attack += 1;
+  }
+  return attack;
+}
 function startCombat(options) {
-  const { deck, enemy, seed, hands = 3, discards = 2, relics = [] } = options;
+  const { deck, enemy, seed, hands = 3, discards = 2, armor = 0, relics = [] } = options;
   if (deck.length === 0) {
     throw new Error("Combat requires at least one card");
   }
@@ -295,6 +345,7 @@ function startCombat(options) {
   if (discards < 0) {
     throw new Error("discards cannot be negative");
   }
+  const modifiers = [...enemy.modifiers ?? []];
   const state = {
     seed,
     enemy,
@@ -306,6 +357,10 @@ function startCombat(options) {
     relics: [...relics],
     handsLeft: hands,
     discardsLeft: discards,
+    armor: Math.max(0, Math.min(MAX_ARMOR, armor)),
+    enemyArmor: modifiers.includes("armored") ? Math.max(10, Math.round(enemy.maxHp * 0.05)) : 0,
+    phase: 1,
+    modifiers,
     status: "active",
     turn: 1,
     events: []
@@ -335,7 +390,9 @@ function playHand(state, cardIds) {
   const played = new Set(cardIds);
   next.hand = next.hand.filter((card) => !played.has(card.id));
   next.discardPile.push(...cards);
-  next.enemyHp = Math.max(0, next.enemyHp - score.damage);
+  const armorAbsorbed = Math.min(next.enemyArmor, score.damage);
+  next.enemyArmor -= armorAbsorbed;
+  next.enemyHp = Math.max(0, next.enemyHp - (score.damage - armorAbsorbed));
   next.handsLeft -= 1;
   next.turn += 1;
   next.events.push({
@@ -349,11 +406,26 @@ function playHand(state, cardIds) {
     next.events.push({ type: "combat-won" });
     return next;
   }
-  const lost = removeCardsFromDeck(next, next.enemy.attack);
+  applyPhase(next);
+  const attack = enemyAttackCount(next);
+  const armorLost = Math.min(next.armor, attack);
+  next.armor -= armorLost;
+  const lost = removeCardsFromDeck(next, attack - armorLost);
   next.events.push({
     type: "enemy-attacked",
-    cardsLost: lost.map((card) => card.id)
+    cardsLost: lost.map((card) => card.id),
+    armorLost
   });
+  if (next.modifiers.includes("regenerating") && next.enemyHp > 0) {
+    const healed = Math.max(1, Math.round(next.enemy.maxHp * 0.03));
+    next.enemyHp = Math.min(next.enemy.maxHp, next.enemyHp + healed);
+    next.events.push({ type: "enemy-healed", amount: healed });
+  }
+  if (next.modifiers.includes("shuffler") && next.drawPile.length > 1) {
+    const rng = createRng(`${next.seed}:shuffle:${next.turn}:${next.events.length}`);
+    next.drawPile = rng.shuffle(next.drawPile);
+    next.events.push({ type: "deck-shuffled" });
+  }
   if (next.deck.length === 0) {
     next.status = "lost";
     next.events.push({ type: "combat-lost" });
@@ -398,6 +470,119 @@ function getRemainingDeck(state) {
 }
 function isCombatOver(state) {
   return state.status !== "active";
+}
+
+// src/content/bosses.ts
+var BOSS_MODIFIERS = {
+  armored: {
+    id: "armored",
+    name: "Armored",
+    description: "Gana armadura al cambiar de fase."
+  },
+  enraged: {
+    id: "enraged",
+    name: "Enraged",
+    description: "Ataca m\xE1s fuerte cuando est\xE1 bajo 50% de vida."
+  },
+  taxing: {
+    id: "taxing",
+    name: "Taxing",
+    description: "Sus ataques descartan una carta extra."
+  },
+  regenerating: {
+    id: "regenerating",
+    name: "Regenerating",
+    description: "Recupera vida despu\xE9s de atacar."
+  },
+  shuffler: {
+    id: "shuffler",
+    name: "Shuffler",
+    description: "Mezcla la baraja al final de cada turno."
+  },
+  "suit-shift": {
+    id: "suit-shift",
+    name: "Suit Shift",
+    description: "Cambia su debilidad al entrar en fase 3."
+  },
+  greedy: {
+    id: "greedy",
+    name: "Greedy",
+    description: "Se queda con algunas fichas al terminar el combate."
+  }
+};
+var BOSS_ARCHETYPES = [
+  { id: "house", name: "The House", maxHp: 150, attack: 3, weakSuit: "spades" },
+  { id: "auditor", name: "The Auditor", maxHp: 145, attack: 3, weakSuit: "diamonds" },
+  { id: "dealer", name: "The Dealer", maxHp: 140, attack: 4, weakSuit: "hearts" },
+  { id: "landlord", name: "The Landlord", maxHp: 160, attack: 2, weakSuit: "clubs" },
+  { id: "collector", name: "The Collector", maxHp: 155, attack: 3, weakSuit: "spades" },
+  { id: "consultant", name: "The Consultant", maxHp: 150, attack: 3, weakSuit: "diamonds" }
+];
+var TITLES = [
+  "Overtime",
+  "The Foreclosure",
+  "Final Notice",
+  "The Merge",
+  "Liquidation",
+  "The Audit",
+  "Hostile Takeover",
+  "The Last Hand"
+];
+var SUITS2 = ["hearts", "diamonds", "clubs", "spades"];
+function pickModifiers(rng, count, used) {
+  const pool = Object.keys(BOSS_MODIFIERS).filter((id) => !used.has(id));
+  const picked = [];
+  while (picked.length < count && pool.length > 0) {
+    const index = rng.int(pool.length);
+    const [id] = pool.splice(index, 1);
+    if (id) {
+      picked.push(id);
+      used.add(id);
+    }
+  }
+  return picked;
+}
+function createBoss(seed, act) {
+  const rng = createRng(`${seed}:boss:${act}`);
+  const archetype = act === 1 ? BOSS_ARCHETYPES[0] : BOSS_ARCHETYPES[rng.int(BOSS_ARCHETYPES.length)];
+  const used = /* @__PURE__ */ new Set();
+  const modifiers = pickModifiers(rng, 2, used);
+  const phase2Modifiers = pickModifiers(rng, 1, used);
+  const phase3Modifiers = pickModifiers(rng, 1, used);
+  const shiftedSuit = SUITS2.filter((suit) => suit !== archetype.weakSuit)[rng.int(3)];
+  const phases = [
+    {
+      threshold: 0.66,
+      name: "Phase 2",
+      modifiers: phase2Modifiers,
+      attackBonus: 1
+    },
+    {
+      threshold: 0.33,
+      name: "Phase 3",
+      modifiers: phase3Modifiers,
+      attackBonus: 1,
+      weakSuit: used.has("suit-shift") ? shiftedSuit : void 0
+    }
+  ];
+  const title = act === 1 ? "The House" : `${archetype.name}: ${TITLES[rng.int(TITLES.length)]}`;
+  const hpScale = 1 + 0.42 * (act - 1);
+  const attackScale = Math.floor((act - 1) / 2);
+  return {
+    id: `boss-${act}-${archetype.id}`,
+    name: title,
+    maxHp: Math.round(archetype.maxHp * hpScale),
+    attack: archetype.attack + attackScale,
+    weakSuit: archetype.weakSuit,
+    rewardChips: 40 + act * 15,
+    rank: "boss",
+    archetype: archetype.id,
+    modifiers,
+    phases
+  };
+}
+function getBossModifier(id) {
+  return BOSS_MODIFIERS[id];
 }
 
 // src/content/enemies.ts
@@ -743,8 +928,11 @@ var EVENTS = {
       {
         id: "restock",
         label: "Reponer cartas",
-        description: "Cur\xE1s 2 cartas.",
-        effects: [{ type: "heal", amount: 2 }]
+        description: "Cur\xE1s 2 cartas y gan\xE1s 1 de armadura.",
+        effects: [
+          { type: "heal", amount: 2 },
+          { type: "armor", amount: 1 }
+        ]
       },
       {
         id: "scrap",
@@ -863,6 +1051,11 @@ function applyEffect(run, effect) {
     case "relic": {
       const name = addRelic(run);
       return name ? `reliquia: ${name}` : "no quedaban reliquias";
+    }
+    case "armor": {
+      const before = run.armor;
+      run.armor = Math.min(5, run.armor + effect.amount);
+      return `+${run.armor - before} armadura`;
     }
     case "nothing":
       return "sin cambios";
@@ -1034,10 +1227,12 @@ function connectRows(previous, next) {
     nearest.room.next = [...nearest.room.next ?? [], candidate.id];
   }
 }
-function createActMap(seed) {
-  const rng = createRng(`${seed}:layout`);
-  const enemyPicker = createEnemyPicker(seed);
-  const eventPicker = createEventPicker(seed);
+function createActMap(seed, act = 1) {
+  const actSeed = `${seed}:act:${act}`;
+  const rng = createRng(`${actSeed}:layout`);
+  const enemyPicker = createEnemyPicker(actSeed);
+  const eventPicker = createEventPicker(actSeed);
+  const boss = createBoss(seed, act);
   const namePickers = /* @__PURE__ */ new Map();
   const rows = [];
   for (let row = 0; row < ROW_COUNTS.length; row += 1) {
@@ -1053,12 +1248,12 @@ function createActMap(seed) {
         name = "The House";
       } else {
         if (!namePickers.has(type)) {
-          namePickers.set(type, createNamePicker(seed, type));
+          namePickers.set(type, createNamePicker(actSeed, type));
         }
         name = namePickers.get(type)();
       }
       const room = {
-        id: `r${row}c${column}`,
+        id: `a${act}-r${row}c${column}`,
         type,
         name,
         row,
@@ -1072,7 +1267,9 @@ function createActMap(seed) {
       } else if (type === "event") {
         room.eventId = eventPicker();
       } else if (type === "boss") {
-        room.enemyId = "the-house";
+        room.enemy = boss;
+        room.enemyId = boss.id;
+        room.name = boss.name;
       }
       rooms.push(room);
     }
@@ -1084,7 +1281,7 @@ function createActMap(seed) {
   return rows.flat();
 }
 function createActOneRooms(seed = "act-one") {
-  return createActMap(seed);
+  return createActMap(seed, 1);
 }
 
 // src/shop.ts
@@ -1253,6 +1450,7 @@ function useRest(run) {
   const next = cloneRun(run);
   const cards = createHealCards(next, 3, `rest-${roomKey(next)}`);
   next.deck.push(...cards);
+  next.armor = Math.min(5, next.armor + 1);
   next.restUsed = true;
   next.events.push({ type: "rest-used", healed: cards.length });
   return next;
@@ -1285,6 +1483,9 @@ function createRun(options) {
     relics: [...options.relics ?? []],
     chips: 0,
     totalChipsEarned: 0,
+    act: 1,
+    armor: 2,
+    endless: options.endless ?? !options.rooms,
     roomIndex: 0,
     rooms,
     roomEntered: false,
@@ -1375,7 +1576,7 @@ function startRoom(run, enemies = ENEMIES) {
   if (!room.enemyId) {
     throw new Error(`Room ${room.id} requires an enemy`);
   }
-  const enemy = enemies[room.enemyId];
+  const enemy = room.enemy ?? enemies[room.enemyId];
   if (!enemy) {
     throw new Error(`Unknown enemy: ${room.enemyId}`);
   }
@@ -1383,6 +1584,7 @@ function startRoom(run, enemies = ENEMIES) {
     deck: next.deck,
     enemy,
     seed: `${next.seed}:room:${room.id}`,
+    armor: next.armor,
     relics: next.relics
   });
   return next;
@@ -1392,6 +1594,23 @@ function markCleared2(run, roomId) {
     run.clearedRoomIds.push(roomId);
   }
 }
+function startNextAct(run, clearedRoomId) {
+  const next = cloneRun(run);
+  markCleared2(next, clearedRoomId);
+  next.act += 1;
+  next.rooms = createActMap(next.seed, next.act);
+  next.roomIndex = 0;
+  next.roomEntered = false;
+  next.pendingChoice = false;
+  next.currentCombat = null;
+  next.currentEvent = null;
+  next.shop = null;
+  next.pendingReward = null;
+  next.restUsed = false;
+  next.status = "active";
+  next.events.push({ type: "act-completed", act: next.act - 1 });
+  return next;
+}
 function resolveCombat(run, combat) {
   if (!combat) {
     return run;
@@ -1399,16 +1618,22 @@ function resolveCombat(run, combat) {
   const room = getCurrentRoom(run);
   const next = cloneRun(run);
   next.deck = getRemainingDeck(combat);
+  next.armor = combat.armor;
   next.currentCombat = null;
   if (combat.status === "won") {
-    next.chips += combat.enemy.rewardChips;
-    next.totalChipsEarned += combat.enemy.rewardChips;
+    const greedy = combat.enemy.modifiers?.includes("greedy") ?? false;
+    const reward = Math.max(0, combat.enemy.rewardChips - (greedy ? 10 : 0));
+    next.chips += reward;
+    next.totalChipsEarned += reward;
     next.events.push({
       type: "combat-won",
       enemyId: combat.enemy.id,
-      rewardChips: combat.enemy.rewardChips
+      rewardChips: reward
     });
     if (room.type === "boss") {
+      if (next.endless) {
+        return startNextAct(next, room.id);
+      }
       next.status = "won";
       markCleared2(next, room.id);
       next.events.push({ type: "run-won" });
@@ -1508,12 +1733,14 @@ function getRunSummary(run) {
     relics: run.relics.length,
     roomIndex: run.roomIndex,
     roomName: getCurrentRoom(run).name,
-    roomsCleared: run.clearedRoomIds.length
+    roomsCleared: run.clearedRoomIds.length,
+    act: run.act,
+    armor: run.armor
   };
 }
 
 // src/version.ts
-var ENGINE_VERSION = "0.5.2";
+var ENGINE_VERSION = "0.6.0";
 
 // src/replay.ts
 function applyAction(run, action) {
@@ -1544,14 +1771,15 @@ function applyAction(run, action) {
 }
 function scoreRun(run) {
   const roomsCleared = run.clearedRoomIds.length;
-  const score = run.totalChipsEarned + run.deck.length * 5 + roomsCleared * 10 + (run.status === "won" ? 100 : 0) + run.relics.length * 8;
+  const score = run.totalChipsEarned + run.deck.length * 5 + roomsCleared * 10 + run.act * 100 + (run.status === "won" ? 100 : 0) + run.relics.length * 8;
   return {
     score,
     status: run.status,
     totalChipsEarned: run.totalChipsEarned,
     deckSize: run.deck.length,
     roomsCleared,
-    relics: run.relics.length
+    relics: run.relics.length,
+    act: run.act
   };
 }
 function replayRun(log) {
@@ -1570,6 +1798,8 @@ function replayRun(log) {
   return scoreRun(run);
 }
 export {
+  BOSS_ARCHETYPES,
+  BOSS_MODIFIERS,
   ENEMIES,
   ENEMY_POOLS,
   ENGINE_VERSION,
@@ -1589,6 +1819,7 @@ export {
   claimReward,
   createActMap,
   createActOneRooms,
+  createBoss,
   createRng,
   createRun,
   createStandardDeck,
@@ -1599,6 +1830,7 @@ export {
   evaluateHand,
   generateRewards,
   generateShop,
+  getBossModifier,
   getCurrentRoom,
   getEnemy,
   getEvent,

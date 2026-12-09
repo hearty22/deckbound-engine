@@ -1,3 +1,4 @@
+import { createBoss } from "./bosses.js";
 import { ENEMY_POOLS } from "./enemies.js";
 import { EVENT_IDS } from "../events.js";
 import { createRng } from "../rng.js";
@@ -148,10 +149,12 @@ function connectRows(previous: Room[], next: Room[]): void {
  * two or three rooms, and The House. Every row reaches the next one, so
  * there are always several paths from start to boss.
  */
-export function createActMap(seed: string): Room[] {
-  const rng = createRng(`${seed}:layout`);
-  const enemyPicker = createEnemyPicker(seed);
-  const eventPicker = createEventPicker(seed);
+export function createActMap(seed: string, act = 1): Room[] {
+  const actSeed = `${seed}:act:${act}`;
+  const rng = createRng(`${actSeed}:layout`);
+  const enemyPicker = createEnemyPicker(actSeed);
+  const eventPicker = createEventPicker(actSeed);
+  const boss = createBoss(seed, act);
   const namePickers = new Map<RoomType, () => string>();
   const rows: Room[][] = [];
 
@@ -174,13 +177,13 @@ export function createActMap(seed: string): Room[] {
         name = "The House";
       } else {
         if (!namePickers.has(type)) {
-          namePickers.set(type, createNamePicker(seed, type));
+          namePickers.set(type, createNamePicker(actSeed, type));
         }
         name = namePickers.get(type)!();
       }
 
       const room: Room = {
-        id: `r${row}c${column}`,
+        id: `a${act}-r${row}c${column}`,
         type,
         name,
         row,
@@ -195,7 +198,9 @@ export function createActMap(seed: string): Room[] {
       } else if (type === "event") {
         room.eventId = eventPicker();
       } else if (type === "boss") {
-        room.enemyId = "the-house";
+        room.enemy = boss;
+        room.enemyId = boss.id;
+        room.name = boss.name;
       }
 
       rooms.push(room);
@@ -212,5 +217,5 @@ export function createActMap(seed: string): Room[] {
 
 /** Linear act kept for tests and consumers that pass their own rooms. */
 export function createActOneRooms(seed = "act-one"): Room[] {
-  return createActMap(seed);
+  return createActMap(seed, 1);
 }

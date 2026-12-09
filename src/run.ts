@@ -37,6 +37,9 @@ export function createRun(options: CreateRunOptions): RunState {
     relics: [...(options.relics ?? [])],
     chips: 0,
     totalChipsEarned: 0,
+    act: 1,
+    armor: 2,
+    endless: options.endless ?? !options.rooms,
     roomIndex: 0,
     rooms,
     roomEntered: false,
@@ -139,7 +142,7 @@ export function startRoom(
   if (!room.enemyId) {
     throw new Error(`Room ${room.id} requires an enemy`);
   }
-  const enemy = enemies[room.enemyId];
+  const enemy = room.enemy ?? enemies[room.enemyId];
   if (!enemy) {
     throw new Error(`Unknown enemy: ${room.enemyId}`);
   }
@@ -148,6 +151,7 @@ export function startRoom(
     deck: next.deck,
     enemy,
     seed: `${next.seed}:room:${room.id}`,
+    armor: next.armor,
     relics: next.relics,
   });
 
@@ -160,6 +164,24 @@ function markCleared(run: RunState, roomId: string): void {
   }
 }
 
+function startNextAct(run: RunState, clearedRoomId: string): RunState {
+  const next = cloneRun(run);
+  markCleared(next, clearedRoomId);
+  next.act += 1;
+  next.rooms = createActMap(next.seed, next.act);
+  next.roomIndex = 0;
+  next.roomEntered = false;
+  next.pendingChoice = false;
+  next.currentCombat = null;
+  next.currentEvent = null;
+  next.shop = null;
+  next.pendingReward = null;
+  next.restUsed = false;
+  next.status = "active";
+  next.events.push({ type: "act-completed", act: next.act - 1 });
+  return next;
+}
+
 function resolveCombat(run: RunState, combat: RunState["currentCombat"]): RunState {
   if (!combat) {
     return run;
@@ -168,18 +190,24 @@ function resolveCombat(run: RunState, combat: RunState["currentCombat"]): RunSta
   const room = getCurrentRoom(run);
   const next = cloneRun(run);
   next.deck = getRemainingDeck(combat);
+  next.armor = combat.armor;
   next.currentCombat = null;
 
   if (combat.status === "won") {
-    next.chips += combat.enemy.rewardChips;
-    next.totalChipsEarned += combat.enemy.rewardChips;
+    const greedy = combat.enemy.modifiers?.includes("greedy") ?? false;
+    const reward = Math.max(0, combat.enemy.rewardChips - (greedy ? 10 : 0));
+    next.chips += reward;
+    next.totalChipsEarned += reward;
     next.events.push({
       type: "combat-won",
       enemyId: combat.enemy.id,
-      rewardChips: combat.enemy.rewardChips,
+      rewardChips: reward,
     });
 
     if (room.type === "boss") {
+      if (next.endless) {
+        return startNextAct(next, room.id);
+      }
       next.status = "won";
       markCleared(next, room.id);
       next.events.push({ type: "run-won" });
@@ -294,6 +322,8 @@ export interface RunSummary {
   roomIndex: number;
   roomName: string;
   roomsCleared: number;
+  act: number;
+  armor: number;
 }
 
 export function getRunSummary(run: RunState): RunSummary {
@@ -306,5 +336,7 @@ export function getRunSummary(run: RunState): RunSummary {
     roomIndex: run.roomIndex,
     roomName: getCurrentRoom(run).name,
     roomsCleared: run.clearedRoomIds.length,
+    act: run.act,
+    armor: run.armor,
   };
 }

@@ -33,6 +33,19 @@ interface ScoreResult {
     weakCards: number;
 }
 type EnemyRank = "rank1" | "rank2" | "rank3" | "elite" | "boss";
+type BossModifierId = "armored" | "enraged" | "taxing" | "regenerating" | "shuffler" | "suit-shift" | "greedy";
+interface BossModifier {
+    id: BossModifierId;
+    name: string;
+    description: string;
+}
+interface BossPhase {
+    threshold: number;
+    name: string;
+    modifiers: BossModifierId[];
+    attackBonus?: number;
+    weakSuit?: Suit;
+}
 interface Enemy {
     id: string;
     name: string;
@@ -42,6 +55,10 @@ interface Enemy {
     weakSuit: Suit;
     rewardChips: number;
     rank?: EnemyRank;
+    /** Boss visual family. */
+    archetype?: string;
+    modifiers?: BossModifierId[];
+    phases?: BossPhase[];
 }
 type CombatStatus = "active" | "won" | "retreated" | "lost";
 type CombatEvent = {
@@ -56,6 +73,17 @@ type CombatEvent = {
 } | {
     type: "enemy-attacked";
     cardsLost: string[];
+    armorLost?: number;
+} | {
+    type: "boss-phase";
+    phase: number;
+    name: string;
+    modifiers: BossModifierId[];
+} | {
+    type: "enemy-healed";
+    amount: number;
+} | {
+    type: "deck-shuffled";
 } | {
     type: "cards-discarded";
     cardIds: string[];
@@ -78,6 +106,10 @@ interface CombatState {
     relics: Relic[];
     handsLeft: number;
     discardsLeft: number;
+    armor: number;
+    enemyArmor: number;
+    phase: number;
+    modifiers: BossModifierId[];
     status: CombatStatus;
     turn: number;
     events: CombatEvent[];
@@ -88,6 +120,7 @@ interface StartCombatOptions {
     seed: string;
     hands?: number;
     discards?: number;
+    armor?: number;
     relics?: readonly Relic[];
 }
 type RoomType = "combat" | "elite" | "shop" | "rest" | "event" | "boss";
@@ -96,6 +129,7 @@ interface Room {
     type: RoomType;
     name: string;
     enemyId?: string;
+    enemy?: Enemy;
     eventId?: string;
     /** Row and column place the room on the act map. */
     row?: number;
@@ -134,6 +168,9 @@ type EventEffect = {
     count: number;
 } | {
     type: "relic";
+} | {
+    type: "armor";
+    amount: number;
 } | {
     type: "nothing";
 };
@@ -197,6 +234,9 @@ type RunEvent = {
     eventId: string;
     optionId: string;
 } | {
+    type: "act-completed";
+    act: number;
+} | {
     type: "run-won";
 } | {
     type: "run-lost";
@@ -207,6 +247,9 @@ interface RunState {
     relics: Relic[];
     chips: number;
     totalChipsEarned: number;
+    act: number;
+    armor: number;
+    endless: boolean;
     roomIndex: number;
     rooms: Room[];
     roomEntered: boolean;
@@ -227,6 +270,7 @@ interface CreateRunOptions {
     deck?: readonly Card[];
     relics?: readonly Relic[];
     rooms?: readonly Room[];
+    endless?: boolean;
 }
 type RunAction = {
     type: "enter";
@@ -270,11 +314,12 @@ interface RunScore {
     deckSize: number;
     roomsCleared: number;
     relics: number;
+    act: number;
 }
 
 /** Creates a fresh 52-card deck in a stable order. */
 declare function createStandardDeck(): Card[];
-/** Twenty cards, ranks 2 through 6 in every suit. The Deckbound starting deck. */
+/** Twenty-four cards, ranks 2 through 7 in every suit. The Deckbound starting deck. */
 declare function createStarterDeck(): Card[];
 /** Numeric value used for straights: 2 through 14, with ace high by default. */
 declare function rankValue(rank: Rank): number;
@@ -290,6 +335,22 @@ declare function retreatCombat(state: CombatState): CombatState;
 declare function getRemainingDeck(state: CombatState): Card[];
 declare function isCombatOver(state: CombatState): boolean;
 
+declare const BOSS_MODIFIERS: Record<BossModifierId, BossModifier>;
+interface BossArchetype {
+    id: string;
+    name: string;
+    maxHp: number;
+    attack: number;
+    weakSuit: Suit;
+}
+declare const BOSS_ARCHETYPES: readonly BossArchetype[];
+/**
+ * Generates a deterministic boss for the given act.
+ * Act 1 is always The House; later acts mix archetypes, modifiers and phases.
+ */
+declare function createBoss(seed: string, act: number): Enemy;
+declare function getBossModifier(id: BossModifierId): BossModifier;
+
 declare const ENEMIES: Record<string, Enemy>;
 /** Enemies available for each rank. Map generation draws from these pools. */
 declare const ENEMY_POOLS: Record<EnemyRank, readonly string[]>;
@@ -304,7 +365,7 @@ declare function relicPrice(relic: Relic): number;
  * two or three rooms, and The House. Every row reaches the next one, so
  * there are always several paths from start to boss.
  */
-declare function createActMap(seed: string): Room[];
+declare function createActMap(seed: string, act?: number): Room[];
 /** Linear act kept for tests and consumers that pass their own rooms. */
 declare function createActOneRooms(seed?: string): Room[];
 
@@ -367,6 +428,8 @@ interface RunSummary {
     roomIndex: number;
     roomName: string;
     roomsCleared: number;
+    act: number;
+    armor: number;
 }
 declare function getRunSummary(run: RunState): RunSummary;
 
@@ -383,7 +446,7 @@ declare function claimReward(run: RunState, rewardId: string): RunState;
 declare function skipReward(run: RunState): RunState;
 declare function useRest(run: RunState): RunState;
 
-declare const ENGINE_VERSION = "0.5.2";
+declare const ENGINE_VERSION = "0.6.0";
 
-export { ENEMIES, ENEMY_POOLS, ENGINE_VERSION, EVENTS, EVENT_IDS, HAND_RANK_ORDER, HAND_SIZE, RANKS, RELIC_POOL, SUITS, SUIT_SYMBOLS, advanceRoom, buyShopItem, cardChips, chooseEventOption, chooseRoom, claimReward, createActMap, createActOneRooms, createRng, createRun, createStandardDeck, createStarterDeck, discardCards, discardRunCards, enemiesForRank, evaluateHand, generateRewards, generateShop, getCurrentRoom, getEnemy, getEvent, getEventOptions, getNextRoomIds, getNextRooms, getRemainingDeck, getRunSummary, handRankValue, hashSeed, isCombatOver, playHand, playRunHand, rankValue, relicPrice, replayRun, retreatCombat, retreatRun, scoreHand, scoreRun, skipReward, startCombat, startRoom, useRest };
-export type { Card, CombatEvent, CombatState, CombatStatus, CreateRunOptions, CurrentEvent, Enemy, EnemyRank, EventEffect, EventOption, EventOutcome, GameEvent, HandRank, HandResult, Rank, Relic, Reward, Rng, Room, RoomType, RunAction, RunEvent, RunLog, RunScore, RunState, RunStatus, RunSummary, ScoreOptions, ScoreResult, ShopItem, ShopItemKind, StartCombatOptions, Suit };
+export { BOSS_ARCHETYPES, BOSS_MODIFIERS, ENEMIES, ENEMY_POOLS, ENGINE_VERSION, EVENTS, EVENT_IDS, HAND_RANK_ORDER, HAND_SIZE, RANKS, RELIC_POOL, SUITS, SUIT_SYMBOLS, advanceRoom, buyShopItem, cardChips, chooseEventOption, chooseRoom, claimReward, createActMap, createActOneRooms, createBoss, createRng, createRun, createStandardDeck, createStarterDeck, discardCards, discardRunCards, enemiesForRank, evaluateHand, generateRewards, generateShop, getBossModifier, getCurrentRoom, getEnemy, getEvent, getEventOptions, getNextRoomIds, getNextRooms, getRemainingDeck, getRunSummary, handRankValue, hashSeed, isCombatOver, playHand, playRunHand, rankValue, relicPrice, replayRun, retreatCombat, retreatRun, scoreHand, scoreRun, skipReward, startCombat, startRoom, useRest };
+export type { BossModifier, BossModifierId, BossPhase, Card, CombatEvent, CombatState, CombatStatus, CreateRunOptions, CurrentEvent, Enemy, EnemyRank, EventEffect, EventOption, EventOutcome, GameEvent, HandRank, HandResult, Rank, Relic, Reward, Rng, Room, RoomType, RunAction, RunEvent, RunLog, RunScore, RunState, RunStatus, RunSummary, ScoreOptions, ScoreResult, ShopItem, ShopItemKind, StartCombatOptions, Suit };

@@ -1,9 +1,10 @@
 import { evaluateHand } from "./poker.js";
 import { createRng } from "./rng.js";
 import { scoreHand } from "./scoring.js";
-import type { Card, CombatState, StartCombatOptions } from "./types.js";
+import type { BossModifierId, Card, CombatState, StartCombatOptions } from "./types.js";
 
 export const HAND_SIZE = 5;
+const MAX_ARMOR = 5;
 
 function cloneCombat(state: CombatState): CombatState {
   return {
@@ -13,6 +14,7 @@ function cloneCombat(state: CombatState): CombatState {
     hand: [...state.hand],
     discardPile: [...state.discardPile],
     relics: [...state.relics],
+    modifiers: [...state.modifiers],
     events: [...state.events],
   };
 }
@@ -67,8 +69,66 @@ function selectCards(state: CombatState, cardIds: readonly string[]): Card[] {
   return cards;
 }
 
+function addModifier(state: CombatState, id: BossModifierId): void {
+  if (!state.modifiers.includes(id)) {
+    state.modifiers.push(id);
+  }
+}
+
+function phaseAttackBonus(state: CombatState): number {
+  return (
+    state.enemy.phases
+      ?.slice(0, Math.max(0, state.phase - 1))
+      .reduce((total, phase) => total + (phase.attackBonus ?? 0), 0) ?? 0
+  );
+}
+
+function applyPhase(state: CombatState): void {
+  const phases = state.enemy.phases;
+  if (!phases || phases.length === 0) {
+    return;
+  }
+
+  const ratio = state.enemyHp / state.enemy.maxHp;
+  const target = ratio <= 0.33 ? 3 : ratio <= 0.66 ? 2 : 1;
+
+  while (state.phase < target) {
+    const phase = phases[state.phase - 1];
+    state.phase += 1;
+    if (!phase) {
+      continue;
+    }
+    for (const modifier of phase.modifiers) {
+      addModifier(state, modifier);
+    }
+    if (phase.weakSuit) {
+      state.enemy = { ...state.enemy, weakSuit: phase.weakSuit };
+    }
+    if (state.modifiers.includes("armored")) {
+      state.enemyArmor += Math.max(10, Math.round(state.enemy.maxHp * 0.08));
+    }
+    state.events.push({
+      type: "boss-phase",
+      phase: state.phase,
+      name: phase.name,
+      modifiers: [...phase.modifiers],
+    });
+  }
+}
+
+function enemyAttackCount(state: CombatState): number {
+  let attack = state.enemy.attack + phaseAttackBonus(state);
+  if (state.modifiers.includes("taxing")) {
+    attack += 1;
+  }
+  if (state.modifiers.includes("enraged") && state.enemyHp < state.enemy.maxHp * 0.5) {
+    attack += 1;
+  }
+  return attack;
+}
+
 export function startCombat(options: StartCombatOptions): CombatState {
-  const { deck, enemy, seed, hands = 3, discards = 2, relics = [] } = options;
+  const { deck, enemy, seed, hands = 3, discards = 2, armor = 0, relics = [] } = options;
 
   if (deck.length === 0) {
     throw new Error("Combat requires at least one card");
@@ -83,6 +143,7 @@ export function startCombat(options: StartCombatOptions): CombatState {
     throw new Error("discards cannot be negative");
   }
 
+  const modifiers = [...(enemy.modifiers ?? [])];
   const state: CombatState = {
     seed,
     enemy,
@@ -94,6 +155,10 @@ export function startCombat(options: StartCombatOptions): CombatState {
     relics: [...relics],
     handsLeft: hands,
     discardsLeft: discards,
+    armor: Math.max(0, Math.min(MAX_ARMOR, armor)),
+    enemyArmor: modifiers.includes("armored") ? Math.max(10, Math.round(enemy.maxHp * 0.05)) : 0,
+    phase: 1,
+    modifiers,
     status: "active",
     turn: 1,
     events: [],
@@ -128,7 +193,10 @@ export function playHand(state: CombatState, cardIds: readonly string[]): Combat
   const played = new Set(cardIds);
   next.hand = next.hand.filter((card) => !played.has(card.id));
   next.discardPile.push(...cards);
-  next.enemyHp = Math.max(0, next.enemyHp - score.damage);
+
+  const armorAbsorbed = Math.min(next.enemyArmor, score.damage);
+  next.enemyArmor -= armorAbsorbed;
+  next.enemyHp = Math.max(0, next.enemyHp - (score.damage - armorAbsorbed));
   next.handsLeft -= 1;
   next.turn += 1;
   next.events.push({
@@ -144,11 +212,29 @@ export function playHand(state: CombatState, cardIds: readonly string[]): Combat
     return next;
   }
 
-  const lost = removeCardsFromDeck(next, next.enemy.attack);
+  applyPhase(next);
+
+  const attack = enemyAttackCount(next);
+  const armorLost = Math.min(next.armor, attack);
+  next.armor -= armorLost;
+  const lost = removeCardsFromDeck(next, attack - armorLost);
   next.events.push({
     type: "enemy-attacked",
     cardsLost: lost.map((card) => card.id),
+    armorLost,
   });
+
+  if (next.modifiers.includes("regenerating") && next.enemyHp > 0) {
+    const healed = Math.max(1, Math.round(next.enemy.maxHp * 0.03));
+    next.enemyHp = Math.min(next.enemy.maxHp, next.enemyHp + healed);
+    next.events.push({ type: "enemy-healed", amount: healed });
+  }
+
+  if (next.modifiers.includes("shuffler") && next.drawPile.length > 1) {
+    const rng = createRng(`${next.seed}:shuffle:${next.turn}:${next.events.length}`);
+    next.drawPile = rng.shuffle(next.drawPile);
+    next.events.push({ type: "deck-shuffled" });
+  }
 
   if (next.deck.length === 0) {
     next.status = "lost";

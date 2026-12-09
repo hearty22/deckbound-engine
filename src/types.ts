@@ -68,6 +68,23 @@ export interface ScoreResult {
 
 export type EnemyRank = "rank1" | "rank2" | "rank3" | "elite" | "boss";
 
+export type BossModifierId =
+  "armored" | "enraged" | "taxing" | "regenerating" | "shuffler" | "suit-shift" | "greedy";
+
+export interface BossModifier {
+  id: BossModifierId;
+  name: string;
+  description: string;
+}
+
+export interface BossPhase {
+  threshold: number;
+  name: string;
+  modifiers: BossModifierId[];
+  attackBonus?: number;
+  weakSuit?: Suit;
+}
+
 export interface Enemy {
   id: string;
   name: string;
@@ -77,6 +94,10 @@ export interface Enemy {
   weakSuit: Suit;
   rewardChips: number;
   rank?: EnemyRank;
+  /** Boss visual family. */
+  archetype?: string;
+  modifiers?: BossModifierId[];
+  phases?: BossPhase[];
 }
 
 export type CombatStatus = "active" | "won" | "retreated" | "lost";
@@ -84,7 +105,10 @@ export type CombatStatus = "active" | "won" | "retreated" | "lost";
 export type CombatEvent =
   | { type: "combat-started"; enemyId: string; hand: string[] }
   | { type: "hand-played"; handRank: HandRank; score: ScoreResult; cardIds: string[] }
-  | { type: "enemy-attacked"; cardsLost: string[] }
+  | { type: "enemy-attacked"; cardsLost: string[]; armorLost?: number }
+  | { type: "boss-phase"; phase: number; name: string; modifiers: BossModifierId[] }
+  | { type: "enemy-healed"; amount: number }
+  | { type: "deck-shuffled" }
   | { type: "cards-discarded"; cardIds: string[] }
   | { type: "combat-won" }
   | { type: "combat-retreated" }
@@ -102,6 +126,10 @@ export interface CombatState {
   relics: Relic[];
   handsLeft: number;
   discardsLeft: number;
+  armor: number;
+  enemyArmor: number;
+  phase: number;
+  modifiers: BossModifierId[];
   status: CombatStatus;
   turn: number;
   events: CombatEvent[];
@@ -113,6 +141,7 @@ export interface StartCombatOptions {
   seed: string;
   hands?: number;
   discards?: number;
+  armor?: number;
   relics?: readonly Relic[];
 }
 
@@ -123,6 +152,7 @@ export interface Room {
   type: RoomType;
   name: string;
   enemyId?: string;
+  enemy?: Enemy;
   eventId?: string;
   /** Row and column place the room on the act map. */
   row?: number;
@@ -158,6 +188,7 @@ export type EventEffect =
   | { type: "add-card"; count: number }
   | { type: "remove-card"; count: number }
   | { type: "relic" }
+  | { type: "armor"; amount: number }
   | { type: "nothing" };
 
 export interface EventOption {
@@ -199,6 +230,7 @@ export type RunEvent =
   | { type: "combat-retreated"; enemyId: string }
   | { type: "room-chosen"; roomId: string }
   | { type: "event-resolved"; eventId: string; optionId: string }
+  | { type: "act-completed"; act: number }
   | { type: "run-won" }
   | { type: "run-lost" };
 
@@ -208,6 +240,9 @@ export interface RunState {
   relics: Relic[];
   chips: number;
   totalChipsEarned: number;
+  act: number;
+  armor: number;
+  endless: boolean;
   roomIndex: number;
   rooms: Room[];
   roomEntered: boolean;
@@ -229,6 +264,7 @@ export interface CreateRunOptions {
   deck?: readonly Card[];
   relics?: readonly Relic[];
   rooms?: readonly Room[];
+  endless?: boolean;
 }
 
 export type RunAction =
@@ -258,4 +294,5 @@ export interface RunScore {
   deckSize: number;
   roomsCleared: number;
   relics: number;
+  act: number;
 }

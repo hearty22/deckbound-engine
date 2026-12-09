@@ -38,7 +38,7 @@ describe("events", () => {
     const next = chooseEventOption(entered, "drink");
 
     expect(next.currentEvent?.resolved).toBe(true);
-    expect(next.deck).toHaveLength(23);
+    expect(next.deck).toHaveLength(27);
     expect(next.currentEvent?.outcome?.message).toContain("+3 cartas");
     expect(next.events.some((event) => event.type === "event-resolved")).toBe(true);
   });
