@@ -20,7 +20,7 @@ The package is consumed directly from GitHub, pinned by tag:
 ```json
 {
   "dependencies": {
-    "@hearty22/deckbound-engine": "github:hearty22/deckbound-engine#v0.4.0"
+    "@hearty22/deckbound-engine": "github:hearty22/deckbound-engine#v0.5.1"
   }
 }
 ```
@@ -74,12 +74,15 @@ console.log(score.damage);
 - `getRemainingDeck(state)` returns the cards that survive the combat.
 - Enemy attacks remove cards from the persistent deck. If the deck empties, the combat is lost.
 
-### Run
+### Run and map
 
-- `createRun({ seed, deck, relics, rooms })` starts a run with the 20-card starter deck and act one rooms.
-- `startRoom(run)` starts combat for combat, elite and boss rooms, generates a shop for shop rooms and marks rest rooms as entered.
+- `createActMap(seed)` builds a deterministic 9-row act: Lobby, seven rows of two or three rooms, and The House.
+- `createRun({ seed })` starts the act with the 20-card starter deck.
+- `startRoom(run)` starts combat for combat, elite and boss rooms, generates a shop, marks a rest room or opens an event.
+- `chooseRoom(run, roomId)` moves to a reachable room when the current room has several exits.
 - `playRunHand`, `discardRunCards` and `retreatRun` update the active combat.
-- `advanceRoom(run)` moves to the next room after a shop or rest.
+- `advanceRoom(run)` completes a shop, rest or resolved event and opens the next choice.
+- `getNextRooms(run)` and `getNextRoomIds(run)` list the exits of the current room.
 - `getRunSummary(run)` returns status, chips, total chips earned, deck size, relics and current room.
 
 ```ts
@@ -96,6 +99,21 @@ const afterReward = afterHand.pendingReward
   ? claimReward(afterHand, afterHand.pendingReward[0]!.id)
   : afterHand;
 ```
+
+### Enemies
+
+- Enemies are grouped by rank: `rank1`, `rank2`, `rank3`, `elite` and `boss`.
+- `ENEMY_POOLS` lists the candidates for each rank.
+- Map generation draws enemies deterministically from the pool using the run seed.
+- `getEnemy(id)` returns one enemy; `enemiesForRank(rank)` returns the pool.
+
+### Events
+
+- `EVENTS` contains eight events with two or three options each.
+- `getEvent(id)` returns an event.
+- `chooseEventOption(run, optionId)` applies chips, deck, relic or no-op effects and records the outcome.
+- Paid options declare `requiresChips`.
+- Event effects are recalculated during replay from the seed, room and option.
 
 ### Shop
 
@@ -122,7 +140,7 @@ const afterReward = afterHand.pendingReward
 - `scoreRun(run)` computes the leaderboard score from a terminal run.
 - The API uses replay to reject runs whose claimed score does not match the engine.
 
-A run log records the seed and the ordered actions: enter, play, discard, retreat, buy, rest, claim, skip and advance.
+A run log records the seed and the ordered actions: enter, choose, play, discard, retreat, buy, rest, event, claim, skip and advance.
 
 ### RNG
 
@@ -131,7 +149,7 @@ A run log records the seed and the ordered actions: enter, play, discard, retrea
 
 ## Design
 
-Deckbound is a poker roguelite where the deck is also your life. Enemy attacks discard cards from the deck, and each enemy has a weak suit. The engine owns the rules; the UI only renders state and events.
+Deckbound is a poker roguelite where the deck is also your life. Enemy attacks discard cards from the deck, and each enemy has a weak suit. The act is a branching map of rooms and events. The engine owns the rules and the deterministic map; the UI only renders state and events.
 
 ## Scripts
 
