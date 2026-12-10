@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createStarterDeck } from "../src/cards.js";
-import { chooseEventOption, getEvent } from "../src/events.js";
+import { chooseEventOption, EVENT_IDS, getEvent } from "../src/events.js";
 import { advanceRoom, chooseRoom, createRun, getNextRooms, startRoom } from "../src/run.js";
 import type { Room } from "../src/types.js";
 
@@ -100,18 +100,38 @@ describe("events", () => {
     expect(chosen.pendingChoice).toBe(false);
   });
 
-  it("exposes every event with at least two options", () => {
-    for (const eventId of [
-      "recruiter-offer",
-      "office-coffee",
-      "the-audit",
-      "lost-drawer",
-      "overtime",
-      "vending-machine",
-      "server-closet",
-      "exit-interview",
-    ]) {
-      expect(getEvent(eventId).options.length).toBeGreaterThanOrEqual(2);
+  it("exposes at least fourteen events with two or three meaningful options", () => {
+    expect(EVENT_IDS.length).toBeGreaterThanOrEqual(14);
+
+    for (const eventId of EVENT_IDS) {
+      const event = getEvent(eventId);
+      expect(event.options.length).toBeGreaterThanOrEqual(2);
+      expect(event.options.length).toBeLessThanOrEqual(3);
+
+      for (const option of event.options) {
+        expect(option.effects.length).toBeGreaterThan(0);
+        const hasPositive = option.effects.some(
+          (effect) =>
+            effect.type === "relic" ||
+            effect.type === "add-card" ||
+            effect.type === "heal" ||
+            (effect.type === "chips" && effect.amount > 0) ||
+            (effect.type === "armor" && effect.amount > 0),
+        );
+        expect(hasPositive).toBe(true);
+      }
     }
+  });
+
+  it("balances armor changes so the run never goes below zero", () => {
+    const run = createRun({
+      seed: "event-seed",
+      rooms: eventRooms("dealer-insurance"),
+      deck: createStarterDeck(),
+    });
+    const entered = startRoom(run);
+    const next = chooseEventOption(entered, "report");
+
+    expect(next.armor).toBe(1);
   });
 });

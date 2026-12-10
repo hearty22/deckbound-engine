@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { handValue } from "../src/blackjack.js";
-import { chooseEventOption } from "../src/events.js";
+import { chooseEventOption, getEvent } from "../src/events.js";
 import {
   advanceRoom,
   chooseRoom,
@@ -17,20 +17,6 @@ import { buyShopItem, claimReward, useRest } from "../src/shop.js";
 import type { RunAction, RunLog, RunState } from "../src/types.js";
 import { ENGINE_VERSION } from "../src/version.js";
 
-function getEventOptionId(eventId: string): string {
-  const options: Record<string, string> = {
-    "recruiter-offer": "accept",
-    "office-coffee": "drink",
-    "the-audit": "cooperate",
-    "lost-drawer": "take-relic",
-    overtime: "stay",
-    "vending-machine": "buy",
-    "server-closet": "restock",
-    "exit-interview": "honest",
-  };
-  return options[eventId] ?? "accept";
-}
-
 function recordAutoRun(seed: string, maxSteps = 300): { log: RunLog; run: RunState } {
   let run = createRun({ seed });
   const actions: RunAction[] = [];
@@ -45,9 +31,14 @@ function recordAutoRun(seed: string, maxSteps = 300): { log: RunLog; run: RunSta
 
     if (run.currentEvent) {
       if (!run.currentEvent.resolved) {
-        const optionId = getEventOptionId(run.currentEvent.eventId);
-        actions.push({ type: "event", optionId });
-        run = chooseEventOption(run, optionId);
+        const event = getEvent(run.currentEvent.eventId);
+        const option =
+          event.options.find(
+            (candidate) =>
+              candidate.requiresChips === undefined || run.chips >= candidate.requiresChips,
+          ) ?? event.options[0]!;
+        actions.push({ type: "event", optionId: option.id });
+        run = chooseEventOption(run, option.id);
       } else {
         actions.push({ type: "advance" });
         run = advanceRoom(run);

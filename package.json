@@ -1,6 +1,6 @@
 {
   "name": "@hearty22/deckbound-engine",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Deterministic blackjack roguelite engine: cards, hands, combat, and run state.",
   "type": "module",
   "author": "Facundo Escalante",

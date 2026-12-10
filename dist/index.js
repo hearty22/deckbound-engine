@@ -878,26 +878,23 @@ var EVENTS = {
       {
         id: "accept",
         label: "Aceptar el contrato",
-        description: "Gan\xE1s 30 fichas y una carta nueva.",
+        description: "Gan\xE1s 25 fichas y una carta nueva.",
         effects: [
-          { type: "chips", amount: 30 },
+          { type: "chips", amount: 25 },
           { type: "add-card", count: 1 }
         ]
       },
       {
         id: "negotiate",
         label: "Negociar",
-        description: "Gan\xE1s 45 fichas, pero perd\xE9s una carta del mazo.",
-        effects: [
-          { type: "chips", amount: 45 },
-          { type: "remove-card", count: 1 }
-        ]
+        description: "Te qued\xE1s con una reliquia, sin fichas.",
+        effects: [{ type: "relic" }]
       },
       {
         id: "decline",
         label: "Rechazar",
-        description: "No pasa nada. Segu\xEDs con tu mazo intacto.",
-        effects: [{ type: "nothing" }]
+        description: "Gan\xE1s 1 de armadura y segu\xEDs con tu mazo intacto.",
+        effects: [{ type: "armor", amount: 1 }]
       }
     ]
   },
@@ -917,6 +914,12 @@ var EVENTS = {
         label: "Vender la jarra",
         description: "Gan\xE1s 15 fichas.",
         effects: [{ type: "chips", amount: 15 }]
+      },
+      {
+        id: "share",
+        label: "Compartirla",
+        description: "Gan\xE1s 1 de armadura.",
+        effects: [{ type: "armor", amount: 1 }]
       }
     ]
   },
@@ -928,28 +931,34 @@ var EVENTS = {
       {
         id: "cooperate",
         label: "Cooperar",
-        description: "Perd\xE9s una carta, pero te dejan seguir.",
-        effects: [{ type: "remove-card", count: 1 }]
+        description: "Perd\xE9s una carta, pero te dejan una reliquia.",
+        effects: [{ type: "remove-card", count: 1 }, { type: "relic" }]
       },
       {
         id: "bribe",
         label: "Coimear",
-        description: "Pag\xE1s 20 fichas y no revisan nada.",
+        description: "Pag\xE1s 20 fichas y sum\xE1s 2 cartas al mazo.",
         requiresChips: 20,
-        effects: [{ type: "chips", amount: -20 }]
+        effects: [
+          { type: "chips", amount: -20 },
+          { type: "add-card", count: 2 }
+        ]
       },
       {
         id: "refuse",
         label: "Negarte",
-        description: "Te multan con 10 fichas.",
-        effects: [{ type: "chips", amount: -10 }]
+        description: "Te multan con 10 fichas, pero gan\xE1s 1 de armadura.",
+        effects: [
+          { type: "chips", amount: -10 },
+          { type: "armor", amount: 1 }
+        ]
       }
     ]
   },
   "lost-drawer": {
     id: "lost-drawer",
     title: "El caj\xF3n olvidado",
-    body: "Encontr\xE1s un caj\xF3n con cosas de alguien que se fue hace a\xF1os. Hay una reliquia y varias cartas.",
+    body: "Encontr\xE1s un caj\xF3n con cosas de alguien que se fue hace a\xF1os. Hay una reliquia, cartas y algo de efectivo.",
     options: [
       {
         id: "take-relic",
@@ -960,11 +969,14 @@ var EVENTS = {
       {
         id: "take-cards",
         label: "Quedarte las cartas",
-        description: "Agreg\xE1s una carta, pero perd\xE9s dos.",
-        effects: [
-          { type: "add-card", count: 1 },
-          { type: "remove-card", count: 2 }
-        ]
+        description: "Agreg\xE1s 2 cartas a tu mazo.",
+        effects: [{ type: "add-card", count: 2 }]
+      },
+      {
+        id: "take-chips",
+        label: "Quedarte el efectivo",
+        description: "Gan\xE1s 20 fichas.",
+        effects: [{ type: "chips", amount: 20 }]
       }
     ]
   },
@@ -976,17 +988,26 @@ var EVENTS = {
       {
         id: "stay",
         label: "Quedarte",
-        description: "Gan\xE1s 40 fichas, pero perd\xE9s dos cartas.",
+        description: "Gan\xE1s 35 fichas, pero perd\xE9s una carta.",
         effects: [
-          { type: "chips", amount: 40 },
-          { type: "remove-card", count: 2 }
+          { type: "chips", amount: 35 },
+          { type: "remove-card", count: 1 }
+        ]
+      },
+      {
+        id: "negotiate",
+        label: "Negociar horas",
+        description: "Gan\xE1s 15 fichas y 1 de armadura.",
+        effects: [
+          { type: "chips", amount: 15 },
+          { type: "armor", amount: 1 }
         ]
       },
       {
         id: "leave",
         label: "Irte",
-        description: "No gan\xE1s nada, pero el mazo queda intacto.",
-        effects: [{ type: "nothing" }]
+        description: "Sum\xE1s una carta al mazo.",
+        effects: [{ type: "add-card", count: 1 }]
       }
     ]
   },
@@ -1008,17 +1029,17 @@ var EVENTS = {
       {
         id: "shake",
         label: "Sacudirla",
-        description: "Gan\xE1s 8 fichas, pero perd\xE9s una carta.",
+        description: "Gan\xE1s 12 fichas, pero perd\xE9s una carta.",
         effects: [
-          { type: "chips", amount: 8 },
+          { type: "chips", amount: 12 },
           { type: "remove-card", count: 1 }
         ]
       },
       {
         id: "walk",
         label: "Seguir caminando",
-        description: "No pasa nada.",
-        effects: [{ type: "nothing" }]
+        description: "Gan\xE1s 1 de armadura.",
+        effects: [{ type: "armor", amount: 1 }]
       }
     ]
   },
@@ -1041,6 +1062,12 @@ var EVENTS = {
         label: "Vender repuestos",
         description: "Gan\xE1s 20 fichas.",
         effects: [{ type: "chips", amount: 20 }]
+      },
+      {
+        id: "rebuild",
+        label: "Reconstruir algo",
+        description: "Perd\xE9s una carta, pero gan\xE1s una reliquia.",
+        effects: [{ type: "remove-card", count: 1 }, { type: "relic" }]
       }
     ]
   },
@@ -1052,10 +1079,10 @@ var EVENTS = {
       {
         id: "honest",
         label: "Ser honesto",
-        description: "Gan\xE1s una carta y 10 fichas.",
+        description: "Gan\xE1s una carta y 5 fichas.",
         effects: [
           { type: "add-card", count: 1 },
-          { type: "chips", amount: 10 }
+          { type: "chips", amount: 5 }
         ]
       },
       {
@@ -1063,6 +1090,197 @@ var EVENTS = {
         label: "Ser diplom\xE1tico",
         description: "Gan\xE1s 25 fichas.",
         effects: [{ type: "chips", amount: 25 }]
+      },
+      {
+        id: "exaggerate",
+        label: "Exagerar el curr\xEDculum",
+        description: "Gan\xE1s una reliquia, pero perd\xE9s una carta.",
+        effects: [{ type: "relic" }, { type: "remove-card", count: 1 }]
+      }
+    ]
+  },
+  "card-counter": {
+    id: "card-counter",
+    title: "El contador",
+    body: "Un tipo con visera te ofrece su sistema para contar cartas. No es del todo legal, pero funciona.",
+    options: [
+      {
+        id: "pay",
+        label: "Pagarle 15 fichas",
+        description: "Te deja una reliquia.",
+        requiresChips: 15,
+        effects: [{ type: "chips", amount: -15 }, { type: "relic" }]
+      },
+      {
+        id: "learn",
+        label: "Aprender gratis",
+        description: "Gan\xE1s 1 carta, pero perd\xE9s 1 de armadura.",
+        effects: [
+          { type: "add-card", count: 1 },
+          { type: "armor", amount: -1 }
+        ]
+      },
+      {
+        id: "leave",
+        label: "No meterte",
+        description: "Gan\xE1s 10 fichas de la apuesta que no jugaste.",
+        effects: [{ type: "chips", amount: 10 }]
+      }
+    ]
+  },
+  "dealer-insurance": {
+    id: "dealer-insurance",
+    title: "Seguro del dealer",
+    body: "El dealer te ofrece un seguro contra la pr\xF3xima mala mano. La letra chica es min\xFAscula.",
+    options: [
+      {
+        id: "buy",
+        label: "Comprar el seguro",
+        description: "Pag\xE1s 15 fichas y gan\xE1s 2 de armadura.",
+        requiresChips: 15,
+        effects: [
+          { type: "chips", amount: -15 },
+          { type: "armor", amount: 2 }
+        ]
+      },
+      {
+        id: "decline",
+        label: "Rechazar",
+        description: "Sum\xE1s una carta al mazo.",
+        effects: [{ type: "add-card", count: 1 }]
+      },
+      {
+        id: "report",
+        label: "Reportarlo",
+        description: "Gan\xE1s 15 fichas, pero perd\xE9s 1 de armadura.",
+        effects: [
+          { type: "chips", amount: 15 },
+          { type: "armor", amount: -1 }
+        ]
+      }
+    ]
+  },
+  "shoe-swap": {
+    id: "shoe-swap",
+    title: "Cambio de baraja",
+    body: "El dealer te deja cambiar cartas antes de la pr\xF3xima mano. Nada es gratis en esta mesa.",
+    options: [
+      {
+        id: "trade",
+        label: "Cambiar dos por una",
+        description: "Pag\xE1s 10 fichas, sum\xE1s 2 cartas y perd\xE9s 1.",
+        requiresChips: 10,
+        effects: [
+          { type: "chips", amount: -10 },
+          { type: "add-card", count: 2 },
+          { type: "remove-card", count: 1 }
+        ]
+      },
+      {
+        id: "sell",
+        label: "Vender una carta",
+        description: "Gan\xE1s 15 fichas, pero perd\xE9s una carta.",
+        effects: [
+          { type: "chips", amount: 15 },
+          { type: "remove-card", count: 1 }
+        ]
+      },
+      {
+        id: "keep",
+        label: "Quedarte como est\xE1s",
+        description: "Gan\xE1s 1 de armadura.",
+        effects: [{ type: "armor", amount: 1 }]
+      }
+    ]
+  },
+  "loan-shark": {
+    id: "loan-shark",
+    title: "El prestamista",
+    body: "Un prestamista con anillo de oro te ofrece fichas por adelantado. No pregunta para qu\xE9.",
+    options: [
+      {
+        id: "borrow",
+        label: "Pedir 40 fichas",
+        description: "Gan\xE1s 40 fichas, pero perd\xE9s 2 cartas del mazo.",
+        effects: [
+          { type: "chips", amount: 40 },
+          { type: "remove-card", count: 2 }
+        ]
+      },
+      {
+        id: "work",
+        label: "Trabajar para \xE9l",
+        description: "Gan\xE1s 15 fichas y 1 de armadura.",
+        effects: [
+          { type: "chips", amount: 15 },
+          { type: "armor", amount: 1 }
+        ]
+      },
+      {
+        id: "refuse",
+        label: "Negarte",
+        description: "Sum\xE1s una carta al mazo.",
+        effects: [{ type: "add-card", count: 1 }]
+      }
+    ]
+  },
+  "tip-jar": {
+    id: "tip-jar",
+    title: "La propina",
+    body: "El dealer deja un frasco sobre la mesa. Dice que la propina mejora la suerte, aunque no lo garantiza.",
+    options: [
+      {
+        id: "tip",
+        label: "Dejar 10 fichas",
+        description: "Pag\xE1s 10 fichas y gan\xE1s una reliquia.",
+        requiresChips: 10,
+        effects: [{ type: "chips", amount: -10 }, { type: "relic" }]
+      },
+      {
+        id: "skip",
+        label: "No dejar nada",
+        description: "Gan\xE1s 10 fichas.",
+        effects: [{ type: "chips", amount: 10 }]
+      },
+      {
+        id: "share",
+        label: "Dejar 5 fichas",
+        description: "Pag\xE1s 5 fichas y cur\xE1s 2 cartas.",
+        requiresChips: 5,
+        effects: [
+          { type: "chips", amount: -5 },
+          { type: "heal", amount: 2 }
+        ]
+      }
+    ]
+  },
+  snitch: {
+    id: "snitch",
+    title: "El sopl\xF3n",
+    body: "Alguien del casino quiere contarte un secreto sobre el dealer. A cambio de algo, claro.",
+    options: [
+      {
+        id: "listen",
+        label: "Escucharlo",
+        description: "Pag\xE1s 5 fichas y sum\xE1s una carta.",
+        requiresChips: 5,
+        effects: [
+          { type: "chips", amount: -5 },
+          { type: "add-card", count: 1 }
+        ]
+      },
+      {
+        id: "pay",
+        label: "Pagar por el secreto",
+        description: "Pag\xE1s 15 fichas y gan\xE1s una reliquia.",
+        requiresChips: 15,
+        effects: [{ type: "chips", amount: -15 }, { type: "relic" }]
+      },
+      {
+        id: "ignore",
+        label: "Ignorarlo",
+        description: "Gan\xE1s 1 de armadura.",
+        effects: [{ type: "armor", amount: 1 }]
       }
     ]
   }
@@ -1156,8 +1374,9 @@ function applyEffect(run, effect) {
     }
     case "armor": {
       const before = run.armor;
-      run.armor = Math.min(5, run.armor + effect.amount);
-      return `+${run.armor - before} armadura`;
+      run.armor = Math.max(0, Math.min(5, run.armor + effect.amount));
+      const delta = run.armor - before;
+      return `${delta >= 0 ? "+" : ""}${delta} armadura`;
     }
     case "nothing":
       return "sin cambios";
@@ -1212,7 +1431,11 @@ var COMBAT_NAMES = [
   "Meeting Room",
   "Data Center",
   "Warehouse",
-  "Loading Dock"
+  "Loading Dock",
+  "File Room",
+  "Stairwell",
+  "Reception",
+  "Copy Room"
 ];
 var ELITE_NAMES = [
   "Audit Floor",
@@ -1220,28 +1443,28 @@ var ELITE_NAMES = [
   "War Room",
   "Compliance Bay",
   "Incident Room",
-  "Boardroom"
+  "Boardroom",
+  "Executive Floor"
 ];
-var SHOP_NAMES = ["Supply Closet", "Vault", "Corner Store"];
-var REST_NAMES = ["Break Room", "Rooftop", "Quiet Room"];
+var SHOP_NAMES = ["Supply Closet", "Vault", "Corner Store", "Pawn Shop", "Kiosk"];
+var REST_NAMES = ["Break Room", "Rooftop", "Quiet Room", "Lounge", "Locker Room"];
 var EVENT_NAMES = [
   "HR Office",
   "Coffee Machine",
   "Lost & Found",
   "Server Closet",
   "Mail Room",
-  "Exit Interview"
+  "Exit Interview",
+  "Card Table",
+  "Security Booth"
 ];
-var ROW_TYPES = {
-  1: ["combat", "combat"],
-  2: ["combat", "combat", "event"],
-  3: ["combat", "elite", "event"],
-  4: ["combat", "shop", "rest"],
-  5: ["combat", "elite", "event"],
-  6: ["combat", "rest", "shop"],
-  7: ["elite", "elite", "event"]
-};
-var ROW_COUNTS = [1, 2, 3, 2, 3, 2, 3, 2, 1];
+var TYPE_WEIGHTS = [
+  { type: "combat", weight: 5 },
+  { type: "event", weight: 2.6 },
+  { type: "rest", weight: 1.6 },
+  { type: "shop", weight: 1.3 },
+  { type: "elite", weight: 1.1 }
+];
 function namesFor(type) {
   switch (type) {
     case "combat":
@@ -1262,18 +1485,23 @@ function createNamePicker(seed, type) {
   const names = namesFor(type);
   const rng = createRng(`${seed}:names:${type}`);
   let pool = rng.shuffle(names);
+  const used = /* @__PURE__ */ new Map();
   return () => {
     if (pool.length === 0) {
       pool = rng.shuffle(names);
     }
-    return pool.pop();
+    const base = pool.pop();
+    const count = (used.get(base) ?? 0) + 1;
+    used.set(base, count);
+    return count === 1 ? base : `${base} ${count}`;
   };
 }
-function rankForRow(row) {
-  if (row <= 2) {
+function rankForDepth(layer, layers) {
+  const progress = layers <= 1 ? 0 : layer / (layers - 1);
+  if (progress < 0.34) {
     return "rank1";
   }
-  if (row <= 5) {
+  if (progress < 0.67) {
     return "rank2";
   }
   return "rank3";
@@ -1299,34 +1527,59 @@ function createEventPicker(seed) {
     return pool.pop();
   };
 }
-function connectRows(previous, next) {
-  if (previous.length === 1) {
-    previous[0].next = next.map((room) => room.id);
-    return;
+function pickType(rng, layer) {
+  const isFirstStep = layer === 1;
+  const pool = TYPE_WEIGHTS.filter((entry) => {
+    if (isFirstStep) {
+      return entry.type === "combat" || entry.type === "event";
+    }
+    return true;
+  });
+  const total = pool.reduce((sum, entry) => sum + entry.weight, 0);
+  let roll = rng.next() * total;
+  for (const entry of pool) {
+    roll -= entry.weight;
+    if (roll <= 0) {
+      return entry.type;
+    }
   }
-  for (const room of previous) {
-    const position = (room.column ?? 0) / Math.max(1, previous.length - 1);
-    const targets = next.filter((candidate) => {
-      const candidatePosition = (candidate.column ?? 0) / Math.max(1, next.length - 1);
-      return Math.abs(position - candidatePosition) <= 0.55;
-    });
-    room.next = (targets.length > 0 ? targets : [next[0]]).map((target) => target.id);
+  return "combat";
+}
+function position(index, count) {
+  return count <= 1 ? 0.5 : index / (count - 1);
+}
+function link(room, targetId) {
+  const next = room.next ?? [];
+  if (!next.includes(targetId)) {
+    next.push(targetId);
   }
-  for (const candidate of next) {
-    const hasIncoming = previous.some((room) => room.next?.includes(candidate.id));
-    if (hasIncoming) {
+  room.next = next;
+}
+function connectLayers(rng, previous, next) {
+  for (let j = 0; j < next.length; j += 1) {
+    const targetPosition = position(j, next.length);
+    const candidates = previous.map((room, index) => ({
+      room,
+      distance: Math.abs(position(index, previous.length) - targetPosition)
+    })).sort((left, right) => left.distance - right.distance);
+    const extra = candidates.length > 1 && rng.next() < 0.45 ? 1 : 0;
+    for (let k = 0; k <= extra; k += 1) {
+      const candidate = candidates[k];
+      if (candidate) {
+        link(candidate.room, next[j].id);
+      }
+    }
+  }
+  for (let i = 0; i < previous.length; i += 1) {
+    const room = previous[i];
+    if ((room.next ?? []).length > 0) {
       continue;
     }
-    const nearest = previous.reduce(
-      (best, room) => {
-        const roomPosition = (room.column ?? 0) / Math.max(1, previous.length - 1);
-        const candidatePosition = (candidate.column ?? 0) / Math.max(1, next.length - 1);
-        const distance = Math.abs(roomPosition - candidatePosition);
-        return distance < best.distance ? { room, distance } : best;
-      },
-      { room: previous[0], distance: Number.POSITIVE_INFINITY }
-    );
-    nearest.room.next = [...nearest.room.next ?? [], candidate.id];
+    const from = position(i, previous.length);
+    const nearest = next.map((target, index) => ({ target, distance: Math.abs(position(index, next.length) - from) })).sort((left, right) => left.distance - right.distance)[0];
+    if (nearest) {
+      link(room, nearest.target.id);
+    }
   }
 }
 function createActMap(seed, act = 1) {
@@ -1336,49 +1589,72 @@ function createActMap(seed, act = 1) {
   const eventPicker = createEventPicker(actSeed);
   const boss = createBoss(seed, act);
   const namePickers = /* @__PURE__ */ new Map();
+  const layers = 7 + rng.int(4);
+  const layerSizes = [1];
+  for (let layer = 1; layer < layers - 1; layer += 1) {
+    const roll = rng.next();
+    layerSizes.push(roll < 0.2 ? 1 : roll < 0.6 ? 2 : 3);
+  }
+  layerSizes.push(1);
   const rows = [];
-  for (let row = 0; row < ROW_COUNTS.length; row += 1) {
-    const count = ROW_COUNTS[row];
-    const types = row === 0 ? ["combat"] : row === ROW_COUNTS.length - 1 ? ["boss"] : rng.shuffle([...ROW_TYPES[row]]);
+  for (let layer = 0; layer < layers; layer += 1) {
     const rooms = [];
-    for (let column = 0; column < count; column += 1) {
-      const type = types[column];
-      let name;
-      if (row === 0) {
-        name = "Lobby";
-      } else if (type === "boss") {
-        name = "The House";
+    for (let column = 0; column < layerSizes[layer]; column += 1) {
+      const isLobby = layer === 0;
+      const isBoss = layer === layers - 1;
+      const type = isLobby ? "combat" : isBoss ? "boss" : pickType(rng, layer);
+      const room = {
+        id: `a${act}-r${layer}c${column}`,
+        type,
+        name: "",
+        row: layer,
+        column,
+        next: []
+      };
+      if (isLobby) {
+        room.name = "Lobby";
+        room.enemyId = "intern";
+      } else if (isBoss) {
+        room.enemy = boss;
+        room.enemyId = boss.id;
+        room.name = boss.name;
       } else {
         if (!namePickers.has(type)) {
           namePickers.set(type, createNamePicker(actSeed, type));
         }
-        name = namePickers.get(type)();
-      }
-      const room = {
-        id: `a${act}-r${row}c${column}`,
-        type,
-        name,
-        row,
-        column,
-        next: []
-      };
-      if (row === 0) {
-        room.enemyId = "intern";
-      } else if (type === "combat" || type === "elite") {
-        room.enemyId = enemyPicker(type === "elite" ? "elite" : rankForRow(row));
-      } else if (type === "event") {
-        room.eventId = eventPicker();
-      } else if (type === "boss") {
-        room.enemy = boss;
-        room.enemyId = boss.id;
-        room.name = boss.name;
+        room.name = namePickers.get(type)();
+        if (type === "combat" || type === "elite") {
+          room.enemyId = enemyPicker(type === "elite" ? "elite" : rankForDepth(layer, layers));
+        } else if (type === "event") {
+          room.eventId = eventPicker();
+        }
       }
       rooms.push(room);
     }
     rows.push(rooms);
   }
-  for (let row = 0; row < rows.length - 1; row += 1) {
-    connectRows(rows[row], rows[row + 1]);
+  const middle = rows.slice(1, -1).flat();
+  for (const required of ["shop", "rest", "event"]) {
+    if (middle.some((room2) => room2.type === required)) {
+      continue;
+    }
+    const candidates = middle.filter((room2) => room2.type === "combat" || room2.type === "elite");
+    if (candidates.length === 0) {
+      continue;
+    }
+    const room = candidates[rng.int(candidates.length)];
+    if (!namePickers.has(required)) {
+      namePickers.set(required, createNamePicker(actSeed, required));
+    }
+    room.type = required;
+    room.enemyId = void 0;
+    room.name = namePickers.get(required)();
+    if (required === "event") {
+      room.eventId = eventPicker();
+    }
+  }
+  for (let layer = 0; layer < rows.length - 1; layer += 1) {
+    connectLayers(rng, rows[layer], rows[layer + 1]);
   }
   return rows.flat();
 }
@@ -1850,7 +2126,7 @@ function getRunSummary(run) {
 }
 
 // src/version.ts
-var ENGINE_VERSION = "0.7.0";
+var ENGINE_VERSION = "0.8.0";
 
 // src/replay.ts
 function applyAction(run, action) {

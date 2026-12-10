@@ -4,6 +4,10 @@ import { createRng } from "./rng.js";
 import { cloneRun } from "./run-utils.js";
 import type { Card, EventEffect, EventOption, EventOutcome, GameEvent, RunState } from "./types.js";
 
+/**
+ * Each event trades different resources: chips, deck cards (life), armor or relics.
+ * No option should be strictly better than another one.
+ */
 export const EVENTS: Record<string, GameEvent> = {
   "recruiter-offer": {
     id: "recruiter-offer",
@@ -13,26 +17,23 @@ export const EVENTS: Record<string, GameEvent> = {
       {
         id: "accept",
         label: "Aceptar el contrato",
-        description: "Ganás 30 fichas y una carta nueva.",
+        description: "Ganás 25 fichas y una carta nueva.",
         effects: [
-          { type: "chips", amount: 30 },
+          { type: "chips", amount: 25 },
           { type: "add-card", count: 1 },
         ],
       },
       {
         id: "negotiate",
         label: "Negociar",
-        description: "Ganás 45 fichas, pero perdés una carta del mazo.",
-        effects: [
-          { type: "chips", amount: 45 },
-          { type: "remove-card", count: 1 },
-        ],
+        description: "Te quedás con una reliquia, sin fichas.",
+        effects: [{ type: "relic" }],
       },
       {
         id: "decline",
         label: "Rechazar",
-        description: "No pasa nada. Seguís con tu mazo intacto.",
-        effects: [{ type: "nothing" }],
+        description: "Ganás 1 de armadura y seguís con tu mazo intacto.",
+        effects: [{ type: "armor", amount: 1 }],
       },
     ],
   },
@@ -53,6 +54,12 @@ export const EVENTS: Record<string, GameEvent> = {
         description: "Ganás 15 fichas.",
         effects: [{ type: "chips", amount: 15 }],
       },
+      {
+        id: "share",
+        label: "Compartirla",
+        description: "Ganás 1 de armadura.",
+        effects: [{ type: "armor", amount: 1 }],
+      },
     ],
   },
   "the-audit": {
@@ -63,28 +70,34 @@ export const EVENTS: Record<string, GameEvent> = {
       {
         id: "cooperate",
         label: "Cooperar",
-        description: "Perdés una carta, pero te dejan seguir.",
-        effects: [{ type: "remove-card", count: 1 }],
+        description: "Perdés una carta, pero te dejan una reliquia.",
+        effects: [{ type: "remove-card", count: 1 }, { type: "relic" }],
       },
       {
         id: "bribe",
         label: "Coimear",
-        description: "Pagás 20 fichas y no revisan nada.",
+        description: "Pagás 20 fichas y sumás 2 cartas al mazo.",
         requiresChips: 20,
-        effects: [{ type: "chips", amount: -20 }],
+        effects: [
+          { type: "chips", amount: -20 },
+          { type: "add-card", count: 2 },
+        ],
       },
       {
         id: "refuse",
         label: "Negarte",
-        description: "Te multan con 10 fichas.",
-        effects: [{ type: "chips", amount: -10 }],
+        description: "Te multan con 10 fichas, pero ganás 1 de armadura.",
+        effects: [
+          { type: "chips", amount: -10 },
+          { type: "armor", amount: 1 },
+        ],
       },
     ],
   },
   "lost-drawer": {
     id: "lost-drawer",
     title: "El cajón olvidado",
-    body: "Encontrás un cajón con cosas de alguien que se fue hace años. Hay una reliquia y varias cartas.",
+    body: "Encontrás un cajón con cosas de alguien que se fue hace años. Hay una reliquia, cartas y algo de efectivo.",
     options: [
       {
         id: "take-relic",
@@ -95,11 +108,14 @@ export const EVENTS: Record<string, GameEvent> = {
       {
         id: "take-cards",
         label: "Quedarte las cartas",
-        description: "Agregás una carta, pero perdés dos.",
-        effects: [
-          { type: "add-card", count: 1 },
-          { type: "remove-card", count: 2 },
-        ],
+        description: "Agregás 2 cartas a tu mazo.",
+        effects: [{ type: "add-card", count: 2 }],
+      },
+      {
+        id: "take-chips",
+        label: "Quedarte el efectivo",
+        description: "Ganás 20 fichas.",
+        effects: [{ type: "chips", amount: 20 }],
       },
     ],
   },
@@ -111,17 +127,26 @@ export const EVENTS: Record<string, GameEvent> = {
       {
         id: "stay",
         label: "Quedarte",
-        description: "Ganás 40 fichas, pero perdés dos cartas.",
+        description: "Ganás 35 fichas, pero perdés una carta.",
         effects: [
-          { type: "chips", amount: 40 },
-          { type: "remove-card", count: 2 },
+          { type: "chips", amount: 35 },
+          { type: "remove-card", count: 1 },
+        ],
+      },
+      {
+        id: "negotiate",
+        label: "Negociar horas",
+        description: "Ganás 15 fichas y 1 de armadura.",
+        effects: [
+          { type: "chips", amount: 15 },
+          { type: "armor", amount: 1 },
         ],
       },
       {
         id: "leave",
         label: "Irte",
-        description: "No ganás nada, pero el mazo queda intacto.",
-        effects: [{ type: "nothing" }],
+        description: "Sumás una carta al mazo.",
+        effects: [{ type: "add-card", count: 1 }],
       },
     ],
   },
@@ -143,17 +168,17 @@ export const EVENTS: Record<string, GameEvent> = {
       {
         id: "shake",
         label: "Sacudirla",
-        description: "Ganás 8 fichas, pero perdés una carta.",
+        description: "Ganás 12 fichas, pero perdés una carta.",
         effects: [
-          { type: "chips", amount: 8 },
+          { type: "chips", amount: 12 },
           { type: "remove-card", count: 1 },
         ],
       },
       {
         id: "walk",
         label: "Seguir caminando",
-        description: "No pasa nada.",
-        effects: [{ type: "nothing" }],
+        description: "Ganás 1 de armadura.",
+        effects: [{ type: "armor", amount: 1 }],
       },
     ],
   },
@@ -177,6 +202,12 @@ export const EVENTS: Record<string, GameEvent> = {
         description: "Ganás 20 fichas.",
         effects: [{ type: "chips", amount: 20 }],
       },
+      {
+        id: "rebuild",
+        label: "Reconstruir algo",
+        description: "Perdés una carta, pero ganás una reliquia.",
+        effects: [{ type: "remove-card", count: 1 }, { type: "relic" }],
+      },
     ],
   },
   "exit-interview": {
@@ -187,10 +218,10 @@ export const EVENTS: Record<string, GameEvent> = {
       {
         id: "honest",
         label: "Ser honesto",
-        description: "Ganás una carta y 10 fichas.",
+        description: "Ganás una carta y 5 fichas.",
         effects: [
           { type: "add-card", count: 1 },
-          { type: "chips", amount: 10 },
+          { type: "chips", amount: 5 },
         ],
       },
       {
@@ -198,6 +229,197 @@ export const EVENTS: Record<string, GameEvent> = {
         label: "Ser diplomático",
         description: "Ganás 25 fichas.",
         effects: [{ type: "chips", amount: 25 }],
+      },
+      {
+        id: "exaggerate",
+        label: "Exagerar el currículum",
+        description: "Ganás una reliquia, pero perdés una carta.",
+        effects: [{ type: "relic" }, { type: "remove-card", count: 1 }],
+      },
+    ],
+  },
+  "card-counter": {
+    id: "card-counter",
+    title: "El contador",
+    body: "Un tipo con visera te ofrece su sistema para contar cartas. No es del todo legal, pero funciona.",
+    options: [
+      {
+        id: "pay",
+        label: "Pagarle 15 fichas",
+        description: "Te deja una reliquia.",
+        requiresChips: 15,
+        effects: [{ type: "chips", amount: -15 }, { type: "relic" }],
+      },
+      {
+        id: "learn",
+        label: "Aprender gratis",
+        description: "Ganás 1 carta, pero perdés 1 de armadura.",
+        effects: [
+          { type: "add-card", count: 1 },
+          { type: "armor", amount: -1 },
+        ],
+      },
+      {
+        id: "leave",
+        label: "No meterte",
+        description: "Ganás 10 fichas de la apuesta que no jugaste.",
+        effects: [{ type: "chips", amount: 10 }],
+      },
+    ],
+  },
+  "dealer-insurance": {
+    id: "dealer-insurance",
+    title: "Seguro del dealer",
+    body: "El dealer te ofrece un seguro contra la próxima mala mano. La letra chica es minúscula.",
+    options: [
+      {
+        id: "buy",
+        label: "Comprar el seguro",
+        description: "Pagás 15 fichas y ganás 2 de armadura.",
+        requiresChips: 15,
+        effects: [
+          { type: "chips", amount: -15 },
+          { type: "armor", amount: 2 },
+        ],
+      },
+      {
+        id: "decline",
+        label: "Rechazar",
+        description: "Sumás una carta al mazo.",
+        effects: [{ type: "add-card", count: 1 }],
+      },
+      {
+        id: "report",
+        label: "Reportarlo",
+        description: "Ganás 15 fichas, pero perdés 1 de armadura.",
+        effects: [
+          { type: "chips", amount: 15 },
+          { type: "armor", amount: -1 },
+        ],
+      },
+    ],
+  },
+  "shoe-swap": {
+    id: "shoe-swap",
+    title: "Cambio de baraja",
+    body: "El dealer te deja cambiar cartas antes de la próxima mano. Nada es gratis en esta mesa.",
+    options: [
+      {
+        id: "trade",
+        label: "Cambiar dos por una",
+        description: "Pagás 10 fichas, sumás 2 cartas y perdés 1.",
+        requiresChips: 10,
+        effects: [
+          { type: "chips", amount: -10 },
+          { type: "add-card", count: 2 },
+          { type: "remove-card", count: 1 },
+        ],
+      },
+      {
+        id: "sell",
+        label: "Vender una carta",
+        description: "Ganás 15 fichas, pero perdés una carta.",
+        effects: [
+          { type: "chips", amount: 15 },
+          { type: "remove-card", count: 1 },
+        ],
+      },
+      {
+        id: "keep",
+        label: "Quedarte como estás",
+        description: "Ganás 1 de armadura.",
+        effects: [{ type: "armor", amount: 1 }],
+      },
+    ],
+  },
+  "loan-shark": {
+    id: "loan-shark",
+    title: "El prestamista",
+    body: "Un prestamista con anillo de oro te ofrece fichas por adelantado. No pregunta para qué.",
+    options: [
+      {
+        id: "borrow",
+        label: "Pedir 40 fichas",
+        description: "Ganás 40 fichas, pero perdés 2 cartas del mazo.",
+        effects: [
+          { type: "chips", amount: 40 },
+          { type: "remove-card", count: 2 },
+        ],
+      },
+      {
+        id: "work",
+        label: "Trabajar para él",
+        description: "Ganás 15 fichas y 1 de armadura.",
+        effects: [
+          { type: "chips", amount: 15 },
+          { type: "armor", amount: 1 },
+        ],
+      },
+      {
+        id: "refuse",
+        label: "Negarte",
+        description: "Sumás una carta al mazo.",
+        effects: [{ type: "add-card", count: 1 }],
+      },
+    ],
+  },
+  "tip-jar": {
+    id: "tip-jar",
+    title: "La propina",
+    body: "El dealer deja un frasco sobre la mesa. Dice que la propina mejora la suerte, aunque no lo garantiza.",
+    options: [
+      {
+        id: "tip",
+        label: "Dejar 10 fichas",
+        description: "Pagás 10 fichas y ganás una reliquia.",
+        requiresChips: 10,
+        effects: [{ type: "chips", amount: -10 }, { type: "relic" }],
+      },
+      {
+        id: "skip",
+        label: "No dejar nada",
+        description: "Ganás 10 fichas.",
+        effects: [{ type: "chips", amount: 10 }],
+      },
+      {
+        id: "share",
+        label: "Dejar 5 fichas",
+        description: "Pagás 5 fichas y curás 2 cartas.",
+        requiresChips: 5,
+        effects: [
+          { type: "chips", amount: -5 },
+          { type: "heal", amount: 2 },
+        ],
+      },
+    ],
+  },
+  snitch: {
+    id: "snitch",
+    title: "El soplón",
+    body: "Alguien del casino quiere contarte un secreto sobre el dealer. A cambio de algo, claro.",
+    options: [
+      {
+        id: "listen",
+        label: "Escucharlo",
+        description: "Pagás 5 fichas y sumás una carta.",
+        requiresChips: 5,
+        effects: [
+          { type: "chips", amount: -5 },
+          { type: "add-card", count: 1 },
+        ],
+      },
+      {
+        id: "pay",
+        label: "Pagar por el secreto",
+        description: "Pagás 15 fichas y ganás una reliquia.",
+        requiresChips: 15,
+        effects: [{ type: "chips", amount: -15 }, { type: "relic" }],
+      },
+      {
+        id: "ignore",
+        label: "Ignorarlo",
+        description: "Ganás 1 de armadura.",
+        effects: [{ type: "armor", amount: 1 }],
       },
     ],
   },
@@ -299,8 +521,9 @@ function applyEffect(run: RunState, effect: EventEffect): string {
     }
     case "armor": {
       const before = run.armor;
-      run.armor = Math.min(5, run.armor + effect.amount);
-      return `+${run.armor - before} armadura`;
+      run.armor = Math.max(0, Math.min(5, run.armor + effect.amount));
+      const delta = run.armor - before;
+      return `${delta >= 0 ? "+" : ""}${delta} armadura`;
     }
     case "nothing":
       return "sin cambios";

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0
+
+- Replaced the fixed nine-row act with a random map: 7-10 layers, 1-3 rooms per layer, weighted room types and random connections.
+- Every act guarantees at least one shop, one rest and one event, and every path reaches the boss.
+- Enemy rank now scales with depth instead of a fixed row.
+- Reworked the eight events so no option is strictly better, and added six new casino events.
+- The armor event effect now clamps at zero.
+- `ENGINE_VERSION` is `0.8.0`; runs from `0.7.0` stay in history but leave the leaderboard.
+- The engine now has 98 tests.
+
 ## 0.7.0
 
 - Replaced poker hand evaluation with a blackjack round: player hand vs dealer upcard and hole card.

@@ -20,7 +20,7 @@ The package is consumed directly from GitHub, pinned by tag:
 ```json
 {
   "dependencies": {
-    "@hearty22/deckbound-engine": "github:hearty22/deckbound-engine#v0.7.0"
+    "@hearty22/deckbound-engine": "github:hearty22/deckbound-engine#v0.8.0"
   }
 }
 ```
@@ -91,7 +91,7 @@ console.log(score.damage);
 
 ### Run and map
 
-- `createActMap(seed, act)` builds a deterministic 9-row act: Lobby, seven rows of two or three rooms, and a boss.
+- `createActMap(seed, act)` builds a deterministic act with 7-10 layers and 1-3 rooms per layer. Every act guarantees a shop, a rest and an event, and every path reaches the boss.
 - `createRun({ seed })` starts an endless run at act 1 with the 24-card starter deck and 2 armor cards.
 - `startRoom(run)` starts combat for combat, elite and boss rooms, generates a shop, marks a rest room or opens an event.
 - `chooseRoom(run, roomId)` moves to a reachable room when the current room has several exits.
@@ -124,7 +124,7 @@ const afterReward = afterRound.pendingReward
 
 ### Events
 
-- `EVENTS` contains eight events with two or three options each.
+- `EVENTS` contains fourteen events with two or three options each. Every option trades a different resource: chips, deck cards, armor or relics.
 - `getEvent(id)` returns an event.
 - `chooseEventOption(run, optionId)` applies chips, deck, relic or no-op effects and records the outcome.
 - Paid options declare `requiresChips`.
@@ -164,7 +164,7 @@ A run log records the seed and the ordered actions: enter, choose, hit, stand, d
 
 ## Design
 
-Deckbound is a blackjack roguelite where the deck is both your life and your shoe. Every card you draw comes from the same 24-card deck that enemy attacks discard from, so asking for one more card is asking to survive one more round. Each enemy has a weak suit that pays extra chips. The act is a branching map of rooms and events. The engine owns the rules and the deterministic map; the UI only renders state and events.
+Deckbound is a blackjack roguelite where the deck is both your life and your shoe. Every card you draw comes from the same 24-card deck that enemy attacks discard from, so asking for one more card is asking to survive one more round. Each enemy has a weak suit that pays extra chips. The act is a random branching map of rooms and events, with one layer of fog ahead of the player. The engine owns the rules and the deterministic map; the UI only renders state and events.
 
 ## Scripts
 

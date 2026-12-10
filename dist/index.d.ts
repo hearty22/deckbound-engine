@@ -449,14 +449,19 @@ declare const RELIC_POOL: readonly Relic[];
 declare function relicPrice(relic: Relic): number;
 
 /**
- * Builds the act map. The layout is a 9-row graph: Lobby, seven rows of
- * two or three rooms, and The House. Every row reaches the next one, so
- * there are always several paths from start to boss.
+ * Builds a random act map. The number of layers (7-10), the number of rooms
+ * per layer (1-3) and the room types are derived from the seed. Every act
+ * guarantees at least one shop, one rest and one event, and every path
+ * eventually reaches the boss.
  */
 declare function createActMap(seed: string, act?: number): Room[];
 /** Linear act kept for tests and consumers that pass their own rooms. */
 declare function createActOneRooms(seed?: string): Room[];
 
+/**
+ * Each event trades different resources: chips, deck cards (life), armor or relics.
+ * No option should be strictly better than another one.
+ */
 declare const EVENTS: Record<string, GameEvent>;
 declare const EVENT_IDS: string[];
 declare function getEvent(id: string): GameEvent;
@@ -531,7 +536,7 @@ declare function claimReward(run: RunState, rewardId: string): RunState;
 declare function skipReward(run: RunState): RunState;
 declare function useRest(run: RunState): RunState;
 
-declare const ENGINE_VERSION = "0.7.0";
+declare const ENGINE_VERSION = "0.8.0";
 
 export { BLACKJACK_TARGET, BOSS_ARCHETYPES, BOSS_MODIFIERS, DEALER_STANDS_ON, ENEMIES, ENEMY_POOLS, ENGINE_VERSION, EVENTS, EVENT_IDS, RANKS, RELIC_POOL, SUITS, SUIT_SYMBOLS, WEAK_SUIT_BONUS, advanceRoom, buyShopItem, cardValue, chooseEventOption, chooseRoom, claimReward, createActMap, createActOneRooms, createBoss, createRng, createRun, createStandardDeck, createStarterDeck, dealerShouldHit, double, doubleRun, enemiesForRank, generateRewards, generateShop, getBossModifier, getCurrentRoom, getEnemy, getEvent, getEventOptions, getNextRoomIds, getNextRooms, getRemainingDeck, getRunSummary, handValue, hashSeed, hit, hitRun, isBust, isCombatOver, isNaturalBlackjack, mulligan, mulliganRun, nextRound, nextRoundRun, rankValue, relicPrice, replayRun, retreatCombat, retreatRun, rollCriticalMultiplier, scoreBlackjackHand, scoreRun, skipReward, stand, standRun, startCombat, startRoom, useRest };
 export type { BossModifier, BossModifierId, BossPhase, Card, CombatEvent, CombatState, CombatStatus, CreateRunOptions, CurrentEvent, Enemy, EnemyRank, EventEffect, EventOption, EventOutcome, GameEvent, HandValue, Rank, Relic, Reward, Rng, Room, RoomType, RoundOutcome, RoundPhase, RoundResult, RunAction, RunEvent, RunLog, RunScore, RunState, RunStatus, RunSummary, ScoreOptions, ScoreResult, ShopItem, ShopItemKind, StartCombatOptions, Suit };
