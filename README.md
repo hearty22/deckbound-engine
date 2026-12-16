@@ -1,17 +1,27 @@
+<div align="center">
+
 # Deckbound Engine
 
+**Deterministic blackjack roguelite engine: cards, hands, scoring and the shared rules behind Deckbound.**
+
 [![CI](https://github.com/hearty22/deckbound-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/hearty22/deckbound-engine/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-pure-3178c6?logo=typescript&logoColor=white)](package.json)
+[![Engine](https://img.shields.io/badge/version-v0.8.0-1f4f46)](https://github.com/hearty22/deckbound-engine/releases)
 
-Deterministic blackjack roguelite engine: cards, hands, scoring, and the shared rules for **Deckbound**.
+[Playable demo](https://deckbound-game.vercel.app) · [Case study](https://escalantefacundo-portfolio.vercel.app/en/proyectos/deckbound) · [Web client](https://github.com/hearty22/deckbound) · [API](https://github.com/hearty22/deckbound-api) · [Docs](https://github.com/hearty22/deckbound-docs)
 
-The engine is pure TypeScript. It has no DOM, no React, and no Node runtime dependencies, so the web client and the replay validator run exactly the same code.
+</div>
 
-## Project
+The engine is pure TypeScript. It has no DOM, no React and no Node runtime dependencies, so the web client and the replay validator execute exactly the same code. The same seed and the same action log always produce the same run — that is what makes server-side replay validation possible.
 
-- [Playable demo](https://deckbound-game.vercel.app)
-- [Documentation](https://github.com/hearty22/deckbound-docs)
-- [Web client](https://github.com/hearty22/deckbound)
-- [API](https://github.com/hearty22/deckbound-api)
+## Ecosystem
+
+| Repository | Role |
+| --- | --- |
+| [`deckbound`](https://github.com/hearty22/deckbound) | React + Vite web client with a 3D stage |
+| [`deckbound-api`](https://github.com/hearty22/deckbound-api) | Fastify + Postgres API for sessions, replay validation and leaderboard |
+| [`deckbound-docs`](https://github.com/hearty22/deckbound-docs) | Game design, architecture, roadmap and ADRs |
 
 ## Install
 
@@ -176,6 +186,12 @@ pnpm lint
 pnpm test
 pnpm build
 ```
+
+## Related links
+
+- [Deckbound case study](https://escalantefacundo-portfolio.vercel.app/en/proyectos/deckbound)
+- [Playable demo](https://deckbound-game.vercel.app)
+- [Documentation](https://github.com/hearty22/deckbound-docs)
 
 ## License
 
