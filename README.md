@@ -17,11 +17,11 @@ The engine is pure TypeScript. It has no DOM, no React and no Node runtime depen
 
 ## Ecosystem
 
-| Repository | Role |
-| --- | --- |
-| [`deckbound`](https://github.com/hearty22/deckbound) | React + Vite web client with a 3D stage |
-| [`deckbound-api`](https://github.com/hearty22/deckbound-api) | Fastify + Postgres API for sessions, replay validation and leaderboard |
-| [`deckbound-docs`](https://github.com/hearty22/deckbound-docs) | Game design, architecture, roadmap and ADRs |
+| Repository                                                     | Role                                                                   |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [`deckbound`](https://github.com/hearty22/deckbound)           | React + Vite web client with a 3D stage                                |
+| [`deckbound-api`](https://github.com/hearty22/deckbound-api)   | Fastify + Postgres API for sessions, replay validation and leaderboard |
+| [`deckbound-docs`](https://github.com/hearty22/deckbound-docs) | Game design, architecture, roadmap and ADRs                            |
 
 ## Install
 
